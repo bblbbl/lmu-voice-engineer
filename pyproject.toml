@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voice-engineer"
+version = "0.1.0"
+description = "Push-to-talk voice assistant for Le Mans Ultimate"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+dependencies = [
+    "onnxruntime>=1.20",
+    "piper-tts>=1.9,<2",
+    "sounddevice>=0.5",
+    "vosk>=0.3.44",  # The latest release for macOS; Windows has 0.3.45.
+]
+
+[project.scripts]
+voice-engineer = "voice_engineer.__main__:main"
