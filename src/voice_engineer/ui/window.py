@@ -1,5 +1,8 @@
 """The main window: the state, the settings and the list of commands."""
 
+import logging
+from collections.abc import Callable
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
@@ -16,7 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..config import Config
+from ..config import OVERLAY_SIZES, Config
 from ..input.bindings import Binding, KeyboardBinding
 from ..input.devices import InputUnavailableError
 from ..locales import LANGUAGES, Locale, load_locale
@@ -24,6 +27,9 @@ from ..speech.audio import UNKNOWN_WORD, SpeechError
 from ..status import Problem, State, Status
 from .controller import Controller, Task
 from .icons import StateIcon, state_icon
+from .overlay import Overlay
+
+_log = logging.getLogger(__name__)
 
 LANGUAGE_NAMES = {"ru": "Русский", "en": "English"}
 
@@ -60,12 +66,19 @@ QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
 
 
 class Window(QWidget):
-    """`config` is changed by the assistant; the window only reads it."""
+    """The window changes only the overlay in `config`, the assistant the rest."""
 
-    def __init__(self, controller: Controller, config: Config, first_run: bool) -> None:
+    def __init__(
+        self,
+        controller: Controller,
+        config: Config,
+        save: Callable[[Config], None],
+        first_run: bool,
+    ) -> None:
         super().__init__()
         self._controller = controller
         self._config = config
+        self._save = save
         self._locale: Locale = load_locale(config.language)
         self._status = Status(State.NOT_READY)
         self._task: Task | None = Task.LOADING
@@ -73,6 +86,8 @@ class Window(QWidget):
         self._progress: tuple[int, int] | None = None
         self._error: Exception | None = None
         self._button_unchanged = False
+        self.overlay = Overlay(config.overlay_position, config.overlay_size)
+        self.overlay.moved.connect(self._on_overlay_moved)
 
         self.setObjectName("window")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
@@ -99,6 +114,7 @@ class Window(QWidget):
         controller.finished.connect(self._on_finished)
 
         self._translate()
+        self.overlay.set_shown(config.overlay)
         if not first_run:
             self._pages.setCurrentWidget(self._main)
             controller.start()
@@ -106,6 +122,7 @@ class Window(QWidget):
     def closeEvent(self, event: QCloseEvent) -> None:
         # The program quits when the controller has finished.
         event.accept()
+        self.overlay.close()
         self._controller.close()
 
     # Building
@@ -229,6 +246,34 @@ class Window(QWidget):
                 list(self.languages.values()),
             )
         )
+
+        self._overlay_title = _label("heading")
+        self.overlay_text = _label("muted")
+        self.overlay_move = QPushButton()
+        self.overlay_move.clicked.connect(self._move_overlay)
+        self.overlay_switch = QPushButton()
+        self.overlay_switch.clicked.connect(self._switch_overlay)
+        layout.addWidget(
+            _setting(
+                self._overlay_title,
+                self.overlay_text,
+                [self.overlay_move, self.overlay_switch],
+            )
+        )
+
+        self._size_title = _label("heading")
+        self.sizes = {}
+        group = QButtonGroup(self)
+        for name, size in OVERLAY_SIZES.items():
+            button = QPushButton(name)
+            button.setCheckable(True)
+            button.clicked.connect(
+                lambda checked=False, size=size: self._resize_overlay(size)
+            )
+            group.addButton(button)
+            self.sizes[size] = button
+        self.size_card = _setting(self._size_title, None, list(self.sizes.values()))
+        layout.addWidget(self.size_card)
         layout.addStretch()
         return page
 
@@ -257,6 +302,32 @@ class Window(QWidget):
             self._controller.cancel()
         else:
             self._controller.choose_button()
+
+    def _switch_overlay(self) -> None:
+        self._config.overlay = not self._config.overlay
+        self.overlay.set_shown(self._config.overlay)
+        self._save_overlay()
+
+    def _move_overlay(self) -> None:
+        self.overlay.set_movable(not self.overlay.movable)
+        self._show_settings()
+
+    def _resize_overlay(self, size: int) -> None:
+        self._config.overlay_size = size
+        self.overlay.set_size(size)
+        self._save_overlay()
+
+    def _on_overlay_moved(self, x: int, y: int) -> None:
+        self._config.overlay_position = (x, y)
+        self._save_overlay()
+
+    def _save_overlay(self) -> None:
+        try:
+            self._save(self._config)
+        except OSError as error:
+            _log.exception("Saving the settings failed")
+            self._error = error
+        self._refresh()
 
     # What the controller tells
 
@@ -298,6 +369,8 @@ class Window(QWidget):
         self._button_title.setText(ui["button"])
         self._language_title.setText(ui["language"])
         self._language_hint.setText(ui["language_hint"])
+        self._overlay_title.setText(ui["overlay"])
+        self._size_title.setText(ui["overlay_size"])
         self.retry.setText(ui["retry"])
         self._commands.setWidget(_commands_page(self._locale))
         self._refresh()
@@ -331,6 +404,7 @@ class Window(QWidget):
             elif state is State.WAITING:
                 detail = ui["waiting_hint"]
         self.icon.set_state(state)
+        self.overlay.set_state(state)
         self.title.setText(title)
         _set_text(self.detail, detail)
         heard = (status.heard or "").replace(UNKNOWN_WORD, "…")
@@ -376,6 +450,16 @@ class Window(QWidget):
         for language, button in self.languages.items():
             button.setChecked(language == self._config.language)
             button.setEnabled(self._task is None)
+        moving = self.overlay.movable
+        self.overlay_text.setText(ui["overlay_moving" if moving else "overlay_hint"])
+        self.overlay_move.setText(ui["overlay_done" if moving else "overlay_move"])
+        self.overlay_move.setVisible(self._config.overlay)
+        self.size_card.setVisible(self._config.overlay)
+        for size, button in self.sizes.items():
+            button.setChecked(size == self._config.overlay_size)
+        self.overlay_switch.setText(
+            ui["overlay_hide" if self._config.overlay else "overlay_show"]
+        )
 
 
 def _describe(binding: Binding | None, ui: dict[str, str]) -> str:
@@ -422,14 +506,17 @@ def _commands_page(locale: Locale) -> QWidget:
     return page
 
 
-def _setting(title: QLabel, text: QLabel, buttons: list[QPushButton]) -> QWidget:
+def _setting(
+    title: QLabel, text: QLabel | None, buttons: list[QPushButton]
+) -> QWidget:
     card = _card()
     layout = QHBoxLayout(card)
     layout.setContentsMargins(20, 16, 20, 16)
     texts = QVBoxLayout()
     texts.setSpacing(4)
     texts.addWidget(title)
-    texts.addWidget(text)
+    if text is not None:
+        texts.addWidget(text)
     layout.addLayout(texts, 1)
     for button in buttons:
         layout.addWidget(button)

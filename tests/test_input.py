@@ -152,6 +152,16 @@ class ConfigTest(unittest.TestCase):
                 self.assertEqual(loaded, Config(binding, "en"))
                 self.assertEqual(str(loaded.push_to_talk), str(binding))
 
+    def test_overlay(self):
+        config = Config(overlay=True, overlay_position=(-1920, 40), overlay_size=96)
+        save_config(config, self.path)
+        self.assertEqual(load_config(self.path), config)
+
+    def test_file_of_an_older_version(self):
+        self.path.parent.mkdir()
+        self.path.write_text('{"push_to_talk": null, "language": "en"}')
+        self.assertEqual(load_config(self.path), Config(language="en"))
+
     def test_missing_file(self):
         self.assertEqual(load_config(self.path), Config())
 
@@ -163,6 +173,12 @@ class ConfigTest(unittest.TestCase):
             '{"push_to_talk": 1}',
             '{"language": "de"}',
             '{"push_to_talk": {}}',
+            '{"overlay": 1}',
+            '{"overlay_size": 5}',
+            '{"overlay_size": []}',
+            '{"overlay_position": 1}',
+            '{"overlay_position": [1]}',
+            '{"overlay_position": [1, "2"]}',
             '{"push_to_talk": {"type": "mouse"}}',
             '{"push_to_talk": {"type": "keyboard", "key": "nope"}}',
             '{"push_to_talk": {"type": "keyboard", "key": []}}',

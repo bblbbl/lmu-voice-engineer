@@ -2,11 +2,19 @@
 
 import json
 import os
+import threading
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from .input.bindings import Binding, binding_from_dict, binding_to_dict
 from .locales import LANGUAGES
+
+
+OVERLAY_SIZES = {"S": 48, "M": 64, "L": 96, "XL": 128}  # Pixels before scaling.
+
+# The window and the assistant save from different threads.
+_save_lock = threading.Lock()
 
 
 class ConfigError(Exception):
@@ -17,6 +25,9 @@ class ConfigError(Exception):
 class Config:
     push_to_talk: Binding | None = None  # None until the user chooses a button.
     language: str = "ru"
+    overlay: bool = False
+    overlay_position: tuple[int, int] | None = None  # None until it is moved.
+    overlay_size: int = OVERLAY_SIZES["M"]
 
 
 def default_path() -> Path:
@@ -34,8 +45,18 @@ def load_config(path: Path) -> Config:
         language = data.get("language", Config.language)
         if language not in LANGUAGES:
             raise ValueError(f"Unsupported language: {language!r}")
+        overlay = data.get("overlay", Config.overlay)
+        if not isinstance(overlay, bool):
+            raise ValueError(f"Invalid overlay: {overlay!r}")
+        size = data.get("overlay_size", Config.overlay_size)
+        if size not in OVERLAY_SIZES.values():
+            raise ValueError(f"Invalid overlay size: {size!r}")
         return Config(
-            None if binding is None else binding_from_dict(binding), language
+            None if binding is None else binding_from_dict(binding),
+            language,
+            overlay,
+            _position(data.get("overlay_position")),
+            size,
         )
     except FileNotFoundError:
         return Config()
@@ -43,14 +64,30 @@ def load_config(path: Path) -> Config:
         raise ConfigError(f"Cannot read {path}: {error}") from error
 
 
+def _position(value: Any) -> tuple[int, int] | None:
+    if value is None:
+        return None
+    if (
+        not isinstance(value, list)
+        or len(value) != 2
+        or not all(type(number) is int and abs(number) < 2**31 for number in value)
+    ):
+        raise ValueError(f"Invalid position: {value!r}")
+    return value[0], value[1]
+
+
 def save_config(config: Config, path: Path) -> None:
-    binding = config.push_to_talk
-    data = {
-        "push_to_talk": None if binding is None else binding_to_dict(binding),
-        "language": config.language,
-    }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # Replace the file in one step, so that a crash cannot leave half of it.
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(data, indent=2, ensure_ascii=False), "utf-8")
-    temporary.replace(path)
+    with _save_lock:
+        binding = config.push_to_talk
+        data = {
+            "push_to_talk": None if binding is None else binding_to_dict(binding),
+            "language": config.language,
+            "overlay": config.overlay,
+            "overlay_position": config.overlay_position,
+            "overlay_size": config.overlay_size,
+        }
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # Replace the file in one step, so that a crash cannot leave half of it.
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(data, indent=2, ensure_ascii=False), "utf-8")
+        temporary.replace(path)

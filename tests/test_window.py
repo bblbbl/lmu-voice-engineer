@@ -6,8 +6,9 @@ import unittest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QRectF
+from PySide6.QtCore import QPoint, QRectF, Qt
 from PySide6.QtGui import QImage, QPainter
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from voice_engineer.config import Config
@@ -79,17 +80,24 @@ class WindowTest(unittest.TestCase):
     def setUpClass(cls):
         cls.qt = QApplication.instance() or QApplication([])
 
-    def open(self, binding=KEY, first_run=False, **changes):
-        self.config = Config(binding, "en")
+    def open(self, binding=KEY, first_run=False, overlay=False, position=None, **changes):
+        self.config = Config(binding, "en", overlay, position)
+        self.saved = []
+        self.save_error = None
         self.assistant = FakeAssistant(self.config)
         for name, value in changes.items():
             setattr(self.assistant, name, value)
         self.controller = Controller(self.assistant.create)
         self.closed = []
         self.controller.closed.connect(lambda: self.closed.append(True))
-        self.window = Window(self.controller, self.config, first_run)
+        self.window = Window(self.controller, self.config, self.save, first_run)
         self.window.show()
         self.addCleanup(self.close)
+
+    def save(self, config):
+        if self.save_error:
+            raise self.save_error
+        self.saved.append((config.overlay, config.overlay_position))
 
     def close(self):
         self.assistant.may_go_on.set()
@@ -215,6 +223,90 @@ class WindowTest(unittest.TestCase):
             self.open(error=InputUnavailableError("none"))
             self.wait_for_title("Not running")
         self.assertIn("Buttons", self.window.error_text.text())
+
+    def test_switch_overlay(self):
+        self.open()
+        self.assertFalse(self.window.overlay.isVisible())
+        self.assertFalse(self.window.overlay_move.isVisible())
+        self.window.overlay_switch.click()
+        self.assertTrue(self.window.overlay.isVisible())
+        self.assertEqual(self.window.overlay_switch.text(), "Turn off")
+        self.window.overlay_switch.click()
+        self.assertFalse(self.window.overlay.isVisible())
+        self.assertEqual(self.saved, [(True, None), (False, None)])
+
+    def test_overlay_is_restored_and_closed_with_the_window(self):
+        self.open(overlay=True, position=(30, 50))
+        self.assertTrue(self.window.overlay.isVisible())
+        self.assertEqual(self.window.overlay.pos(), QPoint(30, 50))
+        self.close()
+        self.assertFalse(self.window.overlay.isVisible())
+
+    def test_overlay_does_not_disturb_the_game(self):
+        self.open(overlay=True)
+        overlay = self.window.overlay
+        flags = (
+            Qt.WindowType.WindowTransparentForInput,
+            Qt.WindowType.WindowDoesNotAcceptFocus,
+            Qt.WindowType.WindowStaysOnTopHint,
+        )
+        self.window.overlay_move.click()
+        self.assertFalse(overlay.windowFlags() & flags[0])
+        self.window.overlay_move.click()
+        for flag in flags:
+            self.assertTrue(overlay.windowFlags() & flag)
+        self.assertTrue(overlay.isVisible())
+
+    def test_move_overlay(self):
+        self.open(overlay=True, position=(30, 50))
+        overlay = self.window.overlay
+        self.window.overlay_move.click()
+        self.assertEqual(self.window.overlay_move.text(), "Done")
+        left = Qt.MouseButton.LeftButton
+        QTest.mousePress(overlay, left, pos=QPoint(10, 10))
+        QTest.mouseMove(overlay, QPoint(35, 30))
+        QTest.mouseRelease(overlay, left, pos=QPoint(10, 10))
+        self.assertEqual(overlay.pos(), QPoint(55, 70))
+        self.assertEqual(self.saved, [(True, (55, 70))])
+        self.window.overlay_move.click()
+        self.assertEqual(overlay.pos(), QPoint(55, 70))
+
+    def test_resize_overlay(self):
+        self.open(overlay=True, position=(100, 200))
+        overlay = self.window.overlay
+        self.assertTrue(self.window.sizes[64].isChecked())
+        self.window.sizes[96].click()
+        self.assertEqual(overlay.width(), 96)
+        self.assertEqual(overlay.pos(), QPoint(84, 184))  # The same middle.
+        self.assertEqual(self.config.overlay_size, 96)
+        self.assertEqual(self.saved[-1], (True, (84, 184)))
+
+    def test_resized_overlay_stays_on_the_screen(self):
+        self.open(overlay=True, position=(0, 0))
+        self.window.sizes[128].click()
+        self.assertEqual(self.window.overlay.pos(), QPoint(0, 0))
+        self.assertEqual(self.window.overlay.width(), 128)
+
+    def test_overlay_returns_from_a_disconnected_monitor(self):
+        self.open(overlay=True, position=(90_000, 90_000))
+        overlay = self.window.overlay
+        self.assertTrue(overlay.screen().geometry().contains(overlay.geometry()))
+
+    def test_overlay_shows_the_same_state_as_the_window(self):
+        self.open(overlay=True)
+        self.wait_for_title("Not ready")
+        before = self.window.overlay.grab().toImage()
+        self.show_status(State.LISTENING)
+        self.wait_for_title("Listening")
+        self.assertNotEqual(self.window.overlay.grab().toImage(), before)
+
+    def test_settings_cannot_be_saved(self):
+        self.open()
+        self.wait_for_title("Not ready")
+        self.save_error = PermissionError("read-only")
+        with self.assertLogs("voice_engineer.ui.window"):
+            self.window.overlay_switch.click()
+        self.assertIn("could not be saved", self.window.error_text.text())
 
     def test_close_stops_the_assistant(self):
         self.open()
