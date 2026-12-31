@@ -42,6 +42,7 @@ python -m unittest discover tests
 
 With `make` it is `make format` and `make test`. CI runs the same on Windows, checks that enough of the code is covered by tests, and builds the installer if the program has changed.
 
+- Open it against the `release/...` branch of the next version. If there is none, use `main`.
 - Keep a pull request to one subject, and say **what you have tested and where**: only with the tests, on Windows, or in the game. "Not tested in the game" is fine, but it has to be said.
 - Add tests for what you change. For a fixed bug, add one that fails without the fix.
 - Everything in the repository is in English, except the commands and texts of other languages.
@@ -84,6 +85,30 @@ Follow an existing one, such as `SetRepair`, through these files:
 ### A new dependency
 
 Its license has to be compatible with GPL-3.0. List it in `THIRD-PARTY.md`. If it has data files or DLLs, the installer may need a line in `packaging/voice-engineer.spec`.
+
+## Releases
+
+For maintainers. `main` always has the code of the last release. The next version is prepared in a branch of its own, such as `release/0.2.0`.
+
+1. Create `release/0.2.0` from `main`. Its first commit sets `version` in `pyproject.toml`.
+2. Merge pull requests into that branch. Dependabot opens its own against `main`: change their base to the release branch.
+3. When the version is ready, open a pull request from `release/0.2.0` to `main`. Its **Installer** check has the installer to try in the game, under **Artifacts**.
+4. Merge it with **a merge commit**, not squash or rebase, so that the histories do not diverge.
+5. Tag `main`:
+
+   ```
+   git switch main
+   git pull
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+6. GitHub Actions compares the tag with the version, runs the tests, builds and checks the installer, and creates a **draft** release. Edit its notes, mark it as a pre-release if it has not been tested in the game, and publish it.
+7. Delete the release branch.
+
+If the workflow fails, no draft is created. For a random failure, run the failed jobs again. If the code has to change, fix it in `main` through a pull request, delete the tag (`git push --delete origin v0.2.0` and `git tag -d v0.2.0`) and tag again. Never move the tag of a published release: make a new version.
+
+**An urgent fix** goes to a branch such as `hotfix/0.2.1` from `main`, which also raises the version. Merge it into `main` and tag it as above, then merge `main` into the current release branch, or the next version will lose the fix.
 
 ## License
 
