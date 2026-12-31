@@ -1,0 +1,40 @@
+name: I have tried it in the game
+description: Tell us what works and what does not. This is the help we need most.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! You can write in English or Russian. Start in practice, not in a race, and compare what the program says with the pit menu.
+  - type: input
+    id: version
+    attributes:
+      label: Version of the program
+      description: It is in the bottom right corner of the window.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: car
+    attributes:
+      label: Car and session
+      placeholder: Porsche 963, practice
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works?
+      description: Tick only what you have checked.
+      options:
+        - label: The push-to-talk button, with the force feedback as before
+        - label: Commands are recognized with my microphone
+        - label: Fuel or virtual energy is set to what I said
+        - label: '"Fuel to the finish" was enough to finish the race'
+        - label: Tyres
+        - label: Repairs
+        - label: The overlay is visible over the game and does not get in the way
+  - type: textarea
+    id: details
+    attributes:
+      label: What does not work, or is inconvenient?
+      description: Also name your wheel and microphone, if you like. For a serious problem, better open a separate issue with the log.

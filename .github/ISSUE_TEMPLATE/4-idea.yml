@@ -1,0 +1,19 @@
+name: An idea
+description: A new command, language or feature.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: You can write in English or Russian.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you need, and when?
+      description: Describe the situation in the race, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: How could it work?
+      description: For a command, what would you say, and what should the program answer?
