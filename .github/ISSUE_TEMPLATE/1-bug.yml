@@ -1,0 +1,47 @@
+name: Something is wrong
+description: The program does not work, or changes a setting wrongly.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: You can write in English or Russian.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? If it was a command, give your exact words.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the program
+      description: It is in the bottom right corner of the window.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: car
+    attributes:
+      label: Car and session
+      description: If it happened in the game.
+      placeholder: Porsche 963, online race
+  - type: input
+    id: button
+    attributes:
+      label: Wheel or other controller
+      description: If it is about the push-to-talk button.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        Press **Log** in the program and paste the text here. If a setting is read or changed wrongly, also attach the report that `voice-engineer.exe --diagnose` makes while you are in the car.
+
+        **Both are public here and may contain names of drivers.** Remove what you do not want to publish.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, the report about the pit menu, or how to repeat the problem. Drop files here.

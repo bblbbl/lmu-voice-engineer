@@ -1,0 +1,44 @@
+name: A command is not understood
+description: The program does not understand a phrase, or takes it for another one.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: You can write in English or Russian.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language of the command
+      options:
+        - English
+        - Russian
+    validations:
+      required: true
+  - type: input
+    id: said
+    attributes:
+      label: What did you say?
+      description: The exact words.
+    validations:
+      required: true
+  - type: input
+    id: heard
+    attributes:
+      label: What did the program hear?
+      description: The window shows it under the state, after "Heard".
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: What should it do?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the program
+      description: It is in the bottom right corner of the window.
+      placeholder: "0.1.0"
+    validations:
+      required: true

@@ -5,7 +5,7 @@ Thank you for wanting to help! You do not have to write code: the program needs 
 ## Without code
 
 - **Try it in the game** and tell us what works. Much of what we know about the interfaces of Le Mans Ultimate has not been verified yet. Start in practice, not in a race.
-- **Report a problem** in [Issues](https://github.com/bblbbl/lmu-voice-engineer/issues). Say what you did, what you expected and what happened, which car and session it was, and attach the log (the **Log** button in the program).
+- **Report a problem** in [Issues](https://github.com/bblbbl/lmu-voice-engineer/issues/new/choose). The form asks for what is needed, such as the log (the **Log** button in the program). Report a security problem [privately](https://github.com/bblbbl/lmu-voice-engineer/security/advisories/new).
 - **Send a report about the pit menu** if a setting is read or changed wrongly. Make it while you are in the car: `voice-engineer.exe --diagnose`, in the folder of the program. It changes nothing in the game.
 - **Tell us about commands** that are not understood. Give the exact words, and what the program heard: it shows that in the window.
 
@@ -90,8 +90,8 @@ Its license has to be compatible with GPL-3.0. List it in `THIRD-PARTY.md`. If i
 
 For maintainers. `main` always has the code of the last release. The next version is prepared in a branch of its own, such as `release/0.2.0`.
 
-1. Create `release/0.2.0` from `main`. Its first commit sets `version` in `pyproject.toml`.
-2. Merge pull requests into that branch. Dependabot opens its own against `main`: change their base to the release branch.
+1. Create `release/0.2.0` from `main`, without changes. Like `main`, it accepts only pull requests with green checks. The first one sets `version` in `pyproject.toml`.
+2. Merge the other pull requests into that branch. Dependabot opens its own against `main`: change their base to the release branch.
 3. When the version is ready, open a pull request from `release/0.2.0` to `main`. Its **Installer** check has the installer to try in the game, under **Artifacts**.
 4. Merge it with **a merge commit**, not squash or rebase, so that the histories do not diverge.
 5. Tag `main`:
@@ -104,11 +104,12 @@ For maintainers. `main` always has the code of the last release. The next versio
    ```
 
 6. GitHub Actions compares the tag with the version, runs the tests, builds and checks the installer, and creates a **draft** release. Edit its notes, mark it as a pre-release if it has not been tested in the game, and publish it.
-7. Delete the release branch.
+
+GitHub deletes the release branch itself after the merge.
 
 If the workflow fails, no draft is created. For a random failure, run the failed jobs again. If the code has to change, fix it in `main` through a pull request, delete the tag (`git push --delete origin v0.2.0` and `git tag -d v0.2.0`) and tag again. Never move the tag of a published release: make a new version.
 
-**An urgent fix** goes to a branch such as `hotfix/0.2.1` from `main`, which also raises the version. Merge it into `main` and tag it as above, then merge `main` into the current release branch, or the next version will lose the fix.
+**An urgent fix** goes to a branch such as `hotfix/0.2.1` from `main`, which also raises the version. Merge it into `main` and tag it as above, then bring the fix to the current release branch, or the next version will lose it: create a branch from the release branch, merge `main` into it, keep the version of the release, and open a pull request. Merge it with a merge commit too.
 
 ## License
 
