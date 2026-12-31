@@ -65,27 +65,9 @@ A small icon over the game shows what the program is doing. Turn it on in the se
 
   It prints where the report is saved. The report contains names of drivers from the pit menu.
 
-## Development
+## Contributing
 
-You need Python 3.11 or newer. The game, the buttons and the overlay work only on Windows, but the tests and the window run on macOS too.
-
-```
-git clone https://github.com/bblbbl/lmu-voice-engineer.git
-cd lmu-voice-engineer
-python -m venv .venv
-```
-
-Activate the environment with `.venv\Scripts\activate` on Windows or `source .venv/bin/activate` on macOS, then:
-
-```
-pip install -e ".[dev]"
-python -m unittest discover tests
-voice-engineer
-```
-
-Before you open a pull request, run `ruff check --fix` and `ruff format`: CI checks both.
-
-The architecture, the rules and what is known about the interfaces of the game are described in [CLAUDE.md](CLAUDE.md).
+Help is welcome, also without code: the program needs people who try it in the game. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report problems, set up the project and open a pull request.
 
 ## License
 
