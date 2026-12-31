@@ -11,6 +11,7 @@ license = "GPL-3.0-or-later"
 license-files = ["LICENSE", "src/voice_engineer/game/lmu_shared_memory/License.txt"]
 dependencies = [
     "certifi",
+    "numpy",
     "onnxruntime>=1.20",
     "PySide6-Essentials>=6.8",
     "piper-tts>=1.9,<2",
@@ -19,6 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+build = ["pillow", "pyinstaller>=6.16"]
 dev = ["coverage>=7.6"]
 
 [project.scripts]
