@@ -36,7 +36,7 @@ class Overlay(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         # Otherwise macOS hides it when another program is active.
         self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
-        self.setWindowTitle("Voice Engineer overlay")
+        self.setWindowTitle("LMU Voice Engineer overlay")
         self.setFixedSize(size, size)
         self._state = State.NOT_READY
         self._movable = False

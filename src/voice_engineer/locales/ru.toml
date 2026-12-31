@@ -152,7 +152,7 @@ error_models = "Не удалось загрузить модели речи."
 error_input = "Не удалось прочитать кнопки и клавиши."
 error_file = "Не удалось сохранить настройки."
 error_unexpected = "Что-то пошло не так. Подробности в журнале."
-already_running = "Voice Engineer уже запущен."
+already_running = "LMU Voice Engineer уже запущен."
 
 # Shown in the window. Every phrase has to be understood by the parser.
 [[examples]]
