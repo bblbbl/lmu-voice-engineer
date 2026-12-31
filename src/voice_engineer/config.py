@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .input.bindings import Binding, binding_from_dict, binding_to_dict
+from .locales import LANGUAGES
 
 
 class ConfigError(Exception):
@@ -15,6 +16,7 @@ class ConfigError(Exception):
 @dataclass
 class Config:
     push_to_talk: Binding | None = None  # None until the user chooses a button.
+    language: str = "ru"
 
 
 def default_path() -> Path:
@@ -29,7 +31,12 @@ def load_config(path: Path) -> Config:
         if not isinstance(data, dict):
             raise ValueError("Expected an object")
         binding = data.get("push_to_talk")
-        return Config(None if binding is None else binding_from_dict(binding))
+        language = data.get("language", Config.language)
+        if language not in LANGUAGES:
+            raise ValueError(f"Unsupported language: {language!r}")
+        return Config(
+            None if binding is None else binding_from_dict(binding), language
+        )
     except FileNotFoundError:
         return Config()
     except (OSError, ValueError) as error:
@@ -38,7 +45,10 @@ def load_config(path: Path) -> Config:
 
 def save_config(config: Config, path: Path) -> None:
     binding = config.push_to_talk
-    data = {"push_to_talk": None if binding is None else binding_to_dict(binding)}
+    data = {
+        "push_to_talk": None if binding is None else binding_to_dict(binding),
+        "language": config.language,
+    }
     path.parent.mkdir(parents=True, exist_ok=True)
     # Replace the file in one step, so that a crash cannot leave half of it.
     temporary = path.with_suffix(".tmp")

@@ -147,9 +147,9 @@ class ConfigTest(unittest.TestCase):
     def test_round_trip(self):
         for binding in (KEY, BUTTON, None):
             with self.subTest(binding=binding):
-                save_config(Config(binding), self.path)
+                save_config(Config(binding, "en"), self.path)
                 loaded = load_config(self.path)
-                self.assertEqual(loaded, Config(binding))
+                self.assertEqual(loaded, Config(binding, "en"))
                 self.assertEqual(str(loaded.push_to_talk), str(binding))
 
     def test_missing_file(self):
@@ -161,6 +161,7 @@ class ConfigTest(unittest.TestCase):
             "",
             "[]",
             '{"push_to_talk": 1}',
+            '{"language": "de"}',
             '{"push_to_talk": {}}',
             '{"push_to_talk": {"type": "mouse"}}',
             '{"push_to_talk": {"type": "keyboard", "key": "nope"}}',

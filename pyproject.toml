@@ -18,3 +18,6 @@ dependencies = [
 
 [project.scripts]
 voice-engineer = "voice_engineer.__main__:main"
+
+[tool.setuptools.package-data]
+"voice_engineer.locales" = ["*.toml"]

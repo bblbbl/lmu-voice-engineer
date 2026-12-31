@@ -1,6 +1,6 @@
 """Audio playback."""
 
-import threading
+from collections.abc import Callable
 
 import sounddevice as sd
 
@@ -12,11 +12,9 @@ CHUNK_SECONDS = 0.05
 class Player:
     def __init__(self, device: int | str | None = None) -> None:
         self._device = device
-        self._interrupted = threading.Event()
 
-    def play(self, audio: Audio) -> None:
-        """Play to the end, blocking until done or until `stop` is called."""
-        self._interrupted.clear()
+    def play(self, audio: Audio, interrupted: Callable[[], bool]) -> None:
+        """Play to the end, or until `interrupted` returns true. Blocks."""
         chunk = max(1, int(audio.sample_rate * CHUNK_SECONDS)) * BYTES_PER_SAMPLE
         try:
             # Opened every time so that a change of the device is picked up.
@@ -29,14 +27,10 @@ class Player:
                 latency="low",
             ) as stream:
                 for start in range(0, len(audio.pcm), chunk):
-                    if self._interrupted.is_set():
+                    if interrupted():
                         stream.abort()
                         return
                     stream.write(audio.pcm[start : start + chunk])
                 stream.stop()  # Waits for the buffered sound to finish.
         except (sd.PortAudioError, ValueError) as error:
             raise AudioDeviceError(f"Cannot play audio: {error}") from error
-
-    def stop(self) -> None:
-        """Interrupt `play`. Meant to be called from another thread."""
-        self._interrupted.set()

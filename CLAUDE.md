@@ -15,7 +15,7 @@ Status: early development. Run these inside a virtual environment:
 
 - Setup: `pip install -e .`
 - Models: not in git, kept in `models/`. Unpack `vosk-model-small-ru-0.22` and `vosk-model-small-en-us-0.15` from https://alphacephei.com/vosk/models there, and add the `.onnx` and `.onnx.json` files of the voices `ru_RU-denis-medium` and `en_US-joe-medium` from https://huggingface.co/rhasspy/piper-voices.
-- Run: `voice-engineer`
+- Run: `voice-engineer` (Windows only). `--language en` or `--language ru` switches the language and remembers it; the default is Russian.
 - Choose the push-to-talk button (Windows only): `voice-engineer --bind`. It is saved to `%APPDATA%\voice-engineer\config.json`.
 - Test: `python -m unittest discover tests` (or `make test`, which uses `.venv` without activating it)
 
@@ -89,6 +89,14 @@ Keep these concerns separate so each can be replaced and tested alone:
 6. **Responses and text to speech:** result to a localized phrase to audio.
 
 Phrases and responses live in per-language data, not in logic, so that adding a language does not require changing command handling.
+
+### Recognition findings
+
+Measured with macOS voices and the small Vosk models, not with a real microphone:
+
+- With a closed vocabulary Vosk squeezes any speech into it, and its confidence is of little use: correct commands often score 0.3-0.6. Safety comes from the strict parser, which rejects a phrase if any word is unknown or does not fit. Do not relax it without checking unrelated speech too.
+- Short words get lost or confused: Russian "и", English "to" / "two". Do not let a meaning depend on them alone.
+- Words the model does not know cannot be recognized (e.g. "заправь"). `Recognizer` logs a warning about them.
 
 ## Development
 

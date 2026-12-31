@@ -1,21 +1,18 @@
 import argparse
+import logging
 import sys
+from pathlib import Path
 
 from .config import Config, ConfigError, default_path, load_config, save_config
 from .input import InputUnavailableError, open_devices
 from .input.push_to_talk import detect_binding
+from .locales import LANGUAGES
 
 BIND_TIMEOUT = 15.0
 
 
-def bind() -> None:
+def bind(config: Config, path: Path) -> None:
     """Let the user choose the push-to-talk button."""
-    path = default_path()
-    try:
-        config = load_config(path)
-    except ConfigError as error:
-        print(f"{error}\nStarting with new settings.")
-        config = Config()
     devices = open_devices()
     try:
         print("Press the key or wheel button to use for push-to-talk...")
@@ -34,14 +31,38 @@ def main() -> None:
     parser.add_argument(
         "--bind", action="store_true", help="choose the push-to-talk button"
     )
+    parser.add_argument(
+        "--language", choices=LANGUAGES, help="choose the language and remember it"
+    )
     args = parser.parse_args()
-    if args.bind:
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S"
+    )
+
+    path = default_path()
+    try:
+        config = load_config(path)
+        if args.language:
+            config.language = args.language
+            save_config(config, path)
+        if args.bind:
+            bind(config, path)
+            return
+        if config.push_to_talk is None:
+            sys.exit("Choose a push-to-talk button first: voice-engineer --bind")
+
+        # Imported late: the speech libraries are slow to load.
+        from .app import run
+        from .speech.audio import SpeechError
+
         try:
-            bind()
-        except InputUnavailableError as error:
+            run(config)
+        except SpeechError as error:
             sys.exit(str(error))
-    else:
-        print("Hello, world!")
+    except ConfigError as error:
+        sys.exit(f"{error}\nFix or delete the file.")
+    except InputUnavailableError as error:
+        sys.exit(str(error))
 
 
 if __name__ == "__main__":

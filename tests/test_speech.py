@@ -159,27 +159,20 @@ class PlayerTest(unittest.TestCase):
         return b"".join(c.args[0] for c in self.stream.write.call_args_list)
 
     def test_plays_everything(self):
-        Player().play(self.AUDIO)
+        Player().play(self.AUDIO, lambda: False)
         self.assertEqual(self.written(), self.AUDIO.pcm)
         self.assertEqual(self.open_stream.call_args.kwargs["samplerate"], 22_050)
         self.stream.stop.assert_called_once()
 
-    def test_stop_interrupts_and_next_play_works(self):
-        player = Player()
-        self.stream.write.side_effect = lambda data: player.stop()
-        player.play(self.AUDIO)
+    def test_interruption(self):
+        Player().play(self.AUDIO, lambda: self.stream.write.called)
         self.stream.write.assert_called_once()
         self.stream.abort.assert_called_once()
-
-        self.stream.write.side_effect = None
-        self.stream.write.reset_mock()
-        player.play(self.AUDIO)
-        self.assertEqual(self.written(), self.AUDIO.pcm)
 
     def test_no_output_device(self):
         self.open_stream.side_effect = sd.PortAudioError("none")
         with self.assertRaises(AudioDeviceError):
-            Player().play(self.AUDIO)
+            Player().play(self.AUDIO, lambda: False)
 
 
 class SynthesizerTest(unittest.TestCase):
