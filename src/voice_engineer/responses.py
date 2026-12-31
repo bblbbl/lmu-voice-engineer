@@ -1,4 +1,4 @@
-"""Turns results into phrases to be spoken."""
+"""Turns results into phrases to be spoken or shown."""
 
 import math
 
@@ -31,8 +31,11 @@ _WHEEL_SETS = {
 
 
 class Responder:
-    def __init__(self, locale: Locale) -> None:
+    def __init__(self, locale: Locale, written: bool = False) -> None:
         self._locale = locale
+        self._decimal_separator = (
+            locale.written_decimal_separator if written else locale.decimal_separator
+        )
 
     def not_understood(self) -> str:
         return self._locale.failures["not_understood"]
@@ -58,7 +61,7 @@ class Responder:
         ratio = f"{refuel.fuel_ratio:.2f}"
         return self._locale.responses["energy"].format(
             percent=self._count("percent", refuel.energy),
-            ratio=ratio.replace(".", self._locale.decimal_separator),
+            ratio=ratio.replace(".", self._decimal_separator),
             litres=litres,
         )
 

@@ -108,6 +108,17 @@ class ParserTest(unittest.TestCase):
                 with self.subTest(language=language, phrase=phrase):
                     self.assertEqual(parser.parse(phrase), command)
 
+    def test_examples_in_the_window(self):
+        kinds = {RefuelToFinish, SetVirtualEnergy, SetFuel, ChangeTyres, KeepTyres}
+        by_language = []
+        for language in PHRASES:
+            locale = load_locale(language)
+            parser = Parser(locale)
+            commands = [parser.parse(example.phrase) for example in locale.examples]
+            self.assertEqual({type(command) for command in commands}, kinds)
+            by_language.append(commands)
+        self.assertEqual(*by_language)
+
     def test_every_number(self):
         for language, unit in (("ru", "литров"), ("en", "litres")):
             locale = load_locale(language)

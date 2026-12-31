@@ -60,6 +60,7 @@ filler = ["на", "до", "в", "гонки", "виртуальная", "вир�
 recognition_model = "vosk-model-small-ru-0.22"
 voice = "ru_RU-denis-medium"
 decimal_separator = " "  # "0 76" is read as "ноль семьдесят шесть".
+written_decimal_separator = ","
 plural_rule = "russian"
 
 [units]
@@ -105,3 +106,75 @@ not_a_race = "Это не гонка, расчёт до финиша невоз�
 not_enough_laps = "Мало данных о расходе, нужно ещё несколько кругов."
 not_available = "Для этой машины такой настройки нет."
 not_confirmed = "Не могу подтвердить изменение, проверь меню пит-стопа."
+
+[ui]
+settings = "Настройки"
+commands = "Команды"
+language = "Язык"
+language_hint = "Для распознавания, ответов и этого окна"
+button = "Кнопка разговора"
+button_none = "Не выбрана"
+button_keyboard = "Клавиша {key}"
+button_controller = "Кнопка {button}, {name}"
+button_choose = "Назначить"
+button_change = "Изменить"
+button_press = "Нажми кнопку на руле или клавишу…"
+button_nothing = "Ничего не нажато, кнопка осталась прежней."
+cancel = "Отмена"
+retry = "Повторить"
+loading = "Загружаю распознавание и голос…"
+downloading = "Скачиваю модели речи: {received} из {total} МБ"
+commands_hint = "Удерживай кнопку, скажи команду и отпусти."
+heard = "Услышал: «{text}»"
+starting = "Запуск"
+starting_hint = "Ещё немного."
+stopped = "Не запущено"
+stopped_hint = "Причина указана ниже."
+not_ready = "Не готов"
+waiting = "Жду команду"
+waiting_hint = "Удерживай кнопку и говори."
+listening = "Слушаю"
+processing = "Выполняю"
+success = "Готово"
+failure = "Не получилось"
+problem_game = "Игра не запущена или ты не в машине."
+problem_microphone = "Микрофон не работает. Подключи его и нажми кнопку разговора."
+problem_button = "Назначь кнопку разговора в настройках."
+error_models = "Не удалось загрузить модели речи."
+error_input = "Не удалось прочитать кнопки и клавиши."
+error_file = "Не удалось сохранить настройки."
+error_unexpected = "Что-то пошло не так. Подробности в журнале."
+already_running = "Voice Engineer уже запущен."
+
+# Shown in the window. Every phrase has to be understood by the parser.
+[[examples]]
+phrase = "залей до конца гонки"
+meaning = "Топливо и энергия до финиша, с запасом в один круг"
+
+[[examples]]
+phrase = "энергия восемьдесят процентов"
+meaning = "Столько энергии будет после пит-стопа"
+
+[[examples]]
+phrase = "залей шестьдесят литров"
+meaning = "Столько топлива будет после пит-стопа, для машин без виртуальной энергии"
+
+[[examples]]
+phrase = "поменяй все шины"
+meaning = "Новые шины того же типа"
+
+[[examples]]
+phrase = "поменяй шины на медиум"
+meaning = "Все шины: софт, медиум, хард или дождевые"
+
+[[examples]]
+phrase = "поменяй левые"
+meaning = "Только часть шин: левые, правые, передние или задние"
+
+[[examples]]
+phrase = "поменяй переднюю левую"
+meaning = "Только одна шина"
+
+[[examples]]
+phrase = "шины не менять"
+meaning = "Оставить шины, которые стоят"

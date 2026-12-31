@@ -322,7 +322,12 @@ class EngineerTest(unittest.TestCase):
             raise GameResponseError("torn")
 
         self.game.read = fail
-        self.engineer.poll()
+        self.assertTrue(self.engineer.poll())
+
+    def test_poll_tells_whether_the_driver_is_in_a_car(self):
+        self.assertTrue(self.engineer.poll())
+        self.game.read = lambda: None
+        self.assertFalse(self.engineer.poll())
 
 
 if __name__ == "__main__":

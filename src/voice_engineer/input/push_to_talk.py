@@ -101,15 +101,20 @@ class PushToTalk:
             _log.exception("Push-to-talk callback failed")
 
 
-def detect_binding(devices: InputDevices, timeout: float) -> Binding | None:
+def detect_binding(
+    devices: InputDevices,
+    timeout: float,
+    cancelled: Callable[[], bool] = lambda: False,
+) -> Binding | None:
     """Wait for the user to press the button they want to bind.
 
     Whatever is already held, such as a latching switch on a wheel, is ignored
-    until it is released. Returns None if nothing is pressed in time.
+    until it is released. Returns None if nothing is pressed in time or
+    `cancelled` returns true.
     """
     deadline = time.monotonic() + timeout
     held = devices.all_pressed()
-    while time.monotonic() < deadline:
+    while time.monotonic() < deadline and not cancelled():
         time.sleep(POLL_SECONDS)
         pressed = devices.all_pressed()
         if new := pressed - held:

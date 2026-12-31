@@ -30,6 +30,13 @@ class ResponderTest(unittest.TestCase):
             "Energy 89 percent, ratio 0.76, 68 litres.",
         )
 
+    def test_written_energy(self):
+        responder = Responder(load_locale("ru"), written=True)
+        self.assertEqual(
+            responder.describe(RefuelSet(80, 0.76, 60.8)),
+            "Энергия 80 процентов, соотношение 0,76, 61 литр.",
+        )
+
     def test_finish(self):
         self.check(
             RefuelToFinishSet(ENERGY, 25, 26.0),

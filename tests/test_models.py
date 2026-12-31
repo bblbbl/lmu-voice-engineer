@@ -44,7 +44,8 @@ class EnsureModelsTest(unittest.TestCase):
 
     def download(self, file):
         path = self.server / file
-        return Download(path.as_uri(), hashlib.sha256(path.read_bytes()).hexdigest())
+        data = path.read_bytes()
+        return Download(path.as_uri(), hashlib.sha256(data).hexdigest(), len(data))
 
     def names(self):
         return {path.name for path in self.folder.iterdir()}
@@ -55,6 +56,21 @@ class EnsureModelsTest(unittest.TestCase):
         model = self.folder / self.model / "am" / "final.mdl"
         self.assertEqual(model.read_text(), "model")
         self.assertEqual((self.folder / self.voice).read_text(), "voice")
+
+    def test_progress(self):
+        progress = []
+        ensure_models(self.locale, self.folder, lambda *args: progress.append(args))
+        total = sum(download.size for download in self.downloads.values())
+        self.assertEqual(progress[-1], (total, total))
+        self.assertEqual(progress, sorted(progress))
+
+    def test_cancelled_download_leaves_nothing_behind(self):
+        def cancel(received, total):
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            ensure_models(self.locale, self.folder, cancel)
+        self.assertEqual(self.names(), set())
 
     def test_does_not_download_again(self):
         ensure_models(self.locale, self.folder)

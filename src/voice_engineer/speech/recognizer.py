@@ -8,10 +8,8 @@ from pathlib import Path
 
 import vosk
 
-from .audio import Audio, ModelError, SpeechError
+from .audio import UNKNOWN_WORD, Audio, ModelError, SpeechError
 from .recorder import SAMPLE_RATE
-
-UNKNOWN_WORD = "[unk]"
 
 _log = logging.getLogger(__name__)
 
