@@ -9,7 +9,7 @@ A push-to-talk voice assistant for the racing simulator **Le Mans Ultimate**. Ho
 It understands and speaks **English** and **Russian**, works offline and is free.
 
 > [!WARNING]
-> **Early development.** The program has not been tested with the game yet, and there is no release so far. When you try it, check the pit menu before you rely on it in a race.
+> **Early development.** The program has not been tested with the game yet. When you try it, check the pit menu before you rely on it in a race.
 
 ![The main window: settings and commands](docs/window.png)
 
