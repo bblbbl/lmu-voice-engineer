@@ -15,11 +15,13 @@ Status: early development. Run these inside a virtual environment:
 
 - Setup: `pip install -e .`
 - Diagnose: `voice-engineer --diagnose` saves the pit menu, how we understand it, and telemetry to `%APPDATA%\voice-engineer`, changing nothing. The log is in the same folder. Neither belongs in the repository: they contain driver names.
-- CI: GitHub Actions runs the tests on Windows for every push, including those skipped on other systems. There is no game, microphone or wheel there.
+- CI: GitHub Actions runs the tests on Windows for every pull request and every push to `main`, or by hand for any other branch, including those skipped on other systems. There is no game, microphone or wheel there.
+- Dependencies: `pip-audit` looks for known vulnerabilities every week, on `main` and when `pyproject.toml` changes in a pull request. Dependabot proposes updates of packages and GitHub Actions.
 - Models: not in git. At the first start `speech/models.py` downloads those of the chosen language to `%LOCALAPPDATA%\voice-engineer\models` (`%PROGRAMDATA%` if the user name is not ASCII, because Vosk may fail to open such a path; not verified) and checks their SHA-256. `voice-engineer --download-models` does only that. If the repository has a `models/` folder, it is used instead; create an empty one to download there. A new model needs an entry in `DOWNLOADS`.
 - Run: `voice-engineer` (or `make run`, with options in `ARGS="..."`) opens the window; `--console` runs without it. Outside Windows the window opens too, but buttons cannot be read. `--language en` or `--language ru` switches the language and remembers it; the first start asks for it.
 - Choose the push-to-talk button (Windows only): `voice-engineer --bind`. It is saved to `%APPDATA%\voice-engineer\config.json`.
 - Test: `python -m unittest discover tests` (or `make test`, which uses `.venv` without activating it)
+- Coverage: `pip install -e ".[dev]"`, then `make coverage`. CI fails below 85%, measured on Windows; elsewhere the Windows-only code is not covered and the number is lower.
 
 ## Rules
 
