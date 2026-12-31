@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable
+from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
@@ -27,6 +28,7 @@ from ..speech.audio import UNKNOWN_WORD, SpeechError
 from ..status import Problem, State, Status
 from .controller import Controller, Task
 from .icons import StateIcon
+from .log_window import LogWindow
 from .overlay import Overlay
 
 _log = logging.getLogger(__name__)
@@ -59,9 +61,16 @@ QTabBar::tab {
 QTabBar::tab:selected { color: #e8eaed; border-bottom-color: #ffb000; }
 QProgressBar { background: #2b313c; border: none; border-radius: 3px; }
 QProgressBar::chunk { background: #ffb000; border-radius: 3px; }
+QPlainTextEdit {
+    background: #1d2129; border: 1px solid #2b313c; border-radius: 8px;
+    padding: 8px; font-size: 12px;
+}
 QScrollBar:vertical { background: transparent; width: 8px; }
 QScrollBar::handle:vertical { background: #3a4250; border-radius: 4px; }
-QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
+QScrollBar:horizontal { background: transparent; height: 8px; }
+QScrollBar::handle:horizontal { background: #3a4250; border-radius: 4px; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 """
 
 
@@ -73,6 +82,7 @@ class Window(QWidget):
         controller: Controller,
         config: Config,
         save: Callable[[Config], None],
+        log: Path,
         first_run: bool,
     ) -> None:
         super().__init__()
@@ -88,6 +98,9 @@ class Window(QWidget):
         self._button_unchanged = False
         self.overlay = Overlay(config.overlay_position, config.overlay_size)
         self.overlay.moved.connect(self._on_overlay_moved)
+
+        self.log_window = LogWindow(log)
+        self.log_window.setStyleSheet(STYLE)
 
         self.setObjectName("window")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
@@ -122,6 +135,7 @@ class Window(QWidget):
         # The program quits when the controller has finished.
         event.accept()
         self.overlay.close()
+        self.log_window.close()
         self._controller.close()
 
     # Building
@@ -165,6 +179,9 @@ class Window(QWidget):
         self._tabs.addTab(self._create_settings(), "")
         self._tabs.addTab(self._create_commands(), "")
         layout.addWidget(self._tabs, 1)
+        self.log_button = QPushButton()
+        self.log_button.clicked.connect(self._show_log)
+        layout.addWidget(self.log_button, 0, Qt.AlignmentFlag.AlignLeft)
         return page
 
     def _create_status(self) -> QWidget:
@@ -302,6 +319,11 @@ class Window(QWidget):
         else:
             self._controller.choose_button()
 
+    def _show_log(self) -> None:
+        self.log_window.show()
+        self.log_window.raise_()
+        self.log_window.activateWindow()
+
     def _switch_overlay(self) -> None:
         self._config.overlay = not self._config.overlay
         self.overlay.set_shown(self._config.overlay)
@@ -371,6 +393,8 @@ class Window(QWidget):
         self._overlay_title.setText(ui["overlay"])
         self._size_title.setText(ui["overlay_size"])
         self.retry.setText(ui["retry"])
+        self.log_button.setText(ui["log"])
+        self.log_window.translate(ui)
         self._commands.setWidget(_commands_page(self._locale))
         self._refresh()
 
