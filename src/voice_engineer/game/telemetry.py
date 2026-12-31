@@ -7,6 +7,7 @@ import warnings
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from ..commands import Compound, Wheel
 from .client import GameResponseError
 
 with warnings.catch_warnings():
@@ -19,6 +20,12 @@ _SIZE = ctypes.sizeof(LMUObjectOut)
 _FIRST_RACE_SESSION = 10
 _NO_LAP_LIMIT = 100_000  # Timed races report a huge number of laps.
 _READ_ATTEMPTS = 5
+_COMPOUNDS = {
+    0: Compound.SOFT,
+    1: Compound.MEDIUM,
+    2: Compound.HARD,
+    3: Compound.WET,
+}
 
 
 @dataclass(frozen=True)
@@ -43,6 +50,8 @@ class Telemetry:
     fuel: float  # Litres.
     tank: float  # Litres.
     energy: float  # Percent. Means nothing for cars without virtual energy.
+
+    tyres: dict[Wheel, Compound]  # What is fitted now.
 
     time_left: float | None  # None if the session has no time limit.
     total_laps: int | None  # None if the session has no lap limit.
@@ -101,6 +110,15 @@ def _parse(memory: bytes) -> Telemetry | None:
         return None  # The two halves of the memory are out of step for now.
     leader = next((v for v in vehicles if v.mPlace == 1), None)
 
+    try:
+        # The game lists the wheels in the same order as Wheel.
+        tyres = {
+            wheel: _COMPOUNDS[data.mCompoundType]
+            for wheel, data in zip(Wheel, car.mWheels, strict=True)
+        }
+    except KeyError as error:
+        raise GameResponseError(f"Unknown tyre compound {error}") from error
+
     result = Telemetry(
         session=(
             info.mSession,
@@ -116,6 +134,7 @@ def _parse(memory: bytes) -> Telemetry | None:
         fuel=car.mFuel,
         tank=car.mFuelCapacity,
         energy=car.mVirtualEnergy * 100,
+        tyres=tyres,
         time_left=max(0.0, info.mEndET - info.mCurrentET) if info.mEndET > 0 else None,
         total_laps=info.mMaxLaps if 0 < info.mMaxLaps < _NO_LAP_LIMIT else None,
         leader=None

@@ -21,6 +21,7 @@ class ConsumptionTrackerTest(unittest.TestCase):
             fuel=100.0,
             tank=110.0,
             energy=100.0,
+            tyres={},
             time_left=3600.0,
             total_laps=None,
             leader=None,

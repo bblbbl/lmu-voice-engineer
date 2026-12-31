@@ -55,6 +55,7 @@ To change a setting: GET the list, find the item by `name`, change its `currentS
 - `currentSetting` is a zero-based index into the item's `settings` list, whose entries have a `text` label. Look up the index by label; do not hardcode it.
 - For `VIRTUAL ENERGY:`, existing tools treat `currentSetting` directly as a percentage.
 - Known names, including the trailing colon: `VIRTUAL ENERGY:`, `FUEL RATIO:`, `FUEL:`, `TIRES:`, `FL TIRE:` / `FR` / `RL` / `RR`, `FL PRESS:` / `FR` / `RL` / `RR`, `DAMAGE:`, `REPLACE BRAKES:`, `DRIVER:`.
+- Learned from how Simulator Controller reads the menu: fuel in litres = `FUEL RATIO:` text * `VIRTUAL ENERGY:` percent; setting 0 of the tyre items means no change; tyre settings carry the compound in a `type` field; `FUEL:` texts look like `80L/12 laps`.
 - Items differ by car (e.g. virtual energy or plain fuel), so treat a missing item as "not available for this car".
 - Fuel labels may be in litres or gallons.
 
@@ -73,7 +74,7 @@ Commands are defined in `commands.py`. Other pit settings come later.
 - Consumption is the average of the last 10 laps (at least 3), with no filtering of "clean" laps: yellow flags in LMU do not limit speed. Fuel added in the pits is not counted, and the lap time is the median, so that a stop does not make the race look shorter.
 - Cars without virtual energy (a plain `FUEL:` item in litres) are supported too: only the fuel is calculated.
 - The stop is assumed to be at the end of the current lap. A timed race ends when the leader crosses the line after the clock runs out, so the laps left depend on the leader's pace too.
-- Not verified in the game: the rule about the leader, that `FUEL:` is the total after the stop, that the menu's `FUEL RATIO:` is in litres per percent, and that its `settings` list contains only the values allowed in the race.
+- Not verified in the game: the rule about the leader, that `FUEL:` is the total after the stop, that the menu's `FUEL RATIO:` `settings` list contains only the values allowed in the race.
 - Tyres: most classes have only medium and wet; hypercars also have soft and hard. Offer what the menu contains.
 
 ## Architecture

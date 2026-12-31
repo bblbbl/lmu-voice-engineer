@@ -3,6 +3,7 @@ import mmap
 import sys
 import unittest
 
+from voice_engineer.commands import Compound, Wheel
 from voice_engineer.game.client import GameResponseError
 from voice_engineer.game.lmu_shared_memory import lmu_data
 from voice_engineer.game.telemetry import Leader, TelemetryReader
@@ -36,6 +37,8 @@ def game_memory():
     car.mFuel = 55.5
     car.mFuelCapacity = 110.0
     car.mVirtualEnergy = 0.5
+    for wheel, compound in zip(car.mWheels, (1, 1, 1, 3)):
+        wheel.mCompoundType = compound
     return data
 
 
@@ -65,6 +68,16 @@ class TelemetryReaderTest(unittest.TestCase):
         self.assertEqual((state.time_left, state.total_laps), (3000.0, None))
         self.assertEqual(state.lap_progress, 0.5)
         self.assertEqual(state.leader, Leader(0.75, 82.0))
+
+    def test_fitted_tyres(self):
+        tyres = self.read().tyres
+        self.assertEqual(tyres[Wheel.FRONT_LEFT], Compound.MEDIUM)
+        self.assertEqual(tyres[Wheel.REAR_RIGHT], Compound.WET)
+
+    def test_unknown_tyres(self):
+        self.data.telemetry.telemInfo[2].mWheels[0].mCompoundType = 9
+        with self.assertRaises(GameResponseError):
+            self.read()
 
     def test_race_with_fixed_laps(self):
         self.data.scoring.scoringInfo.mMaxLaps = 30
