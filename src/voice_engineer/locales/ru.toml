@@ -163,6 +163,14 @@ error_input = "Не удалось прочитать кнопки и клави
 error_file = "Не удалось сохранить настройки."
 error_unexpected = "Что-то пошло не так. Подробности в журнале."
 already_running = "LMU Voice Engineer уже запущен."
+log = "Журнал"
+log_hint = "Проверь перед отправкой: здесь могут быть имена гонщиков."
+log_copy = "Скопировать"
+log_folder = "Открыть папку"
+close = "Закрыть"
+settings_broken = "Не удалось прочитать настройки. Сбросить их? Старый файл сохранится рядом."
+settings_reset = "Сбросить"
+start_failed = "Программа не смогла запуститься."
 
 # Shown in the window. Every phrase has to be understood by the parser.
 [[examples]]

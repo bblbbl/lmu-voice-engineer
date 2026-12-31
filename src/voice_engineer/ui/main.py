@@ -1,21 +1,18 @@
 """Starts the program with its window."""
 
-import ctypes
 import signal
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QLockFile, QTimer
-from PySide6.QtWidgets import QApplication, QMessageBox
 
 from ..config import Config
-from ..locales import load_locale
+from ..log import NAME as LOG_NAME
+from .application import get_application
 from .controller import Controller
-from .icons import app_icon
+from .messages import show_already_running
 from .window import Window
 
-NAME = "LMU Voice Engineer"
 CLOSE_TIMEOUT_MS = 10_000
 
 
@@ -23,22 +20,13 @@ def run(
     config: Config, save: Callable[[Config], None], folder: Path, first_run: bool
 ) -> int:
     """Returns the exit code. `folder` is where the settings are."""
-    if sys.platform == "win32":
-        # Otherwise the taskbar shows the icon of Python.
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("voice-engineer")
-    elif sys.platform == "darwin":
-        _set_mac_name(NAME)
-    qt = QApplication(sys.argv[:1])
-    qt.setApplicationName(NAME)
-    qt.setWindowIcon(app_icon())  # For every window, and for the Dock on macOS.
-    qt.setStyle("Fusion")  # Looks the same on every system.
+    qt = get_application()
 
     # Two copies would both carry out every command.
     lock = QLockFile(str(folder / "voice-engineer.lock"))
     lock.setStaleLockTime(0)  # Only a lock of a dead process is stale.
     if not lock.tryLock(100) and lock.error() == QLockFile.LockError.LockFailedError:
-        text = load_locale(config.language).ui["already_running"]
-        QMessageBox.information(None, NAME, text)
+        show_already_running(config.language)
         return 1
 
     def create_assistant(on_status, on_progress):
@@ -47,8 +35,7 @@ def run(
         return Assistant(config, save, on_status, on_progress)
 
     controller = Controller(create_assistant)
-    window = Window(controller, config, save, first_run)
-    qt.setQuitOnLastWindowClosed(False)
+    window = Window(controller, config, save, folder / LOG_NAME, first_run)
     controller.closed.connect(qt.quit)
     # In case something hangs, such as an audio driver.
     qt.lastWindowClosed.connect(lambda: QTimer.singleShot(CLOSE_TIMEOUT_MS, qt.quit))
@@ -63,27 +50,3 @@ def run(
     code = qt.exec()
     lock.unlock()
     return code
-
-
-def _set_mac_name(name: str) -> None:
-    """Replace "Python" in the menu bar. Only for development: call it before Qt."""
-    cf = ctypes.CDLL(
-        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
-    )
-    pointer = ctypes.c_void_p
-    cf.CFBundleGetMainBundle.restype = pointer
-    cf.CFBundleGetInfoDictionary.argtypes = [pointer]
-    cf.CFBundleGetInfoDictionary.restype = pointer
-    cf.CFStringCreateWithCString.argtypes = [pointer, ctypes.c_char_p, ctypes.c_uint32]
-    cf.CFStringCreateWithCString.restype = pointer
-    cf.CFDictionarySetValue.argtypes = [pointer, pointer, pointer]
-    cf.CFDictionarySetValue.restype = None
-
-    utf8 = 0x08000100
-    info = cf.CFBundleGetInfoDictionary(cf.CFBundleGetMainBundle())
-    if info:
-        cf.CFDictionarySetValue(
-            info,
-            cf.CFStringCreateWithCString(None, b"CFBundleName", utf8),
-            cf.CFStringCreateWithCString(None, name.encode(), utf8),
-        )

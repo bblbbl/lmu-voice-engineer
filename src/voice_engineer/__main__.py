@@ -2,9 +2,9 @@ import argparse
 import logging
 import sys
 from datetime import datetime
-from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+from . import log
 from .config import Config, ConfigError, default_path, load_config, save_config
 from .input import InputUnavailableError, open_devices
 from .input.push_to_talk import detect_binding
@@ -38,22 +38,38 @@ def diagnose(folder: Path) -> None:
     print("It contains the driver names from the pit menu. Check it before sharing.")
 
 
-def set_up_logging(folder: Path) -> None:
-    """Log to the console and to a file that is kept small."""
-    folder.mkdir(parents=True, exist_ok=True)
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-        handlers=[
-            logging.StreamHandler(),
-            RotatingFileHandler(
-                folder / "voice-engineer.log",
-                maxBytes=1_000_000,
-                backupCount=3,
-                encoding="utf-8",
-            ),
-        ],
-    )
+def open_window(path: Path, language: str | None) -> int:
+    """Returns the exit code. Whatever goes wrong is shown in a window too."""
+    try:
+        log.set_up(path.parent)
+        from .ui.main import run
+        from .ui.messages import ask_to_reset_settings
+
+        first_run = not path.exists()
+        try:
+            config = load_config(path)
+        except ConfigError as error:
+            logging.exception("The settings cannot be read")
+            if not ask_to_reset_settings(error):
+                return 1
+            path.replace(path.with_suffix(".broken.json"))
+            config, first_run = Config(), True
+        if language:
+            config.language = language
+            save_config(config, path)
+        return run(
+            config,
+            lambda changed: save_config(changed, path),
+            path.parent,
+            first_run and not language,
+        )
+    except Exception as error:
+        logging.exception("The program has failed")
+        # If Qt is what is broken, PyInstaller shows the error itself.
+        from .ui.messages import show_failure
+
+        show_failure(error, path.parent / log.NAME)
+        return 1
 
 
 def main() -> None:
@@ -77,15 +93,21 @@ def main() -> None:
     parser.add_argument(
         "--console", action="store_true", help="run in the console, without the window"
     )
+    parser.add_argument(
+        "--self-test",
+        action="store_true",
+        help="check that the program is complete, without the game or a microphone",
+    )
     args = parser.parse_args()
     path = default_path()
     if args.diagnose:
         diagnose(path.parent)
         return
-    set_up_logging(path.parent)
+    if not (args.bind or args.console or args.download_models or args.self_test):
+        sys.exit(open_window(path, args.language))
+    log.set_up(path.parent)
 
     try:
-        first_run = not path.exists()
         config = load_config(path)
         if args.language:
             config.language = args.language
@@ -93,17 +115,15 @@ def main() -> None:
         if args.bind:
             bind(config, path)
             return
-        if not (args.console or args.download_models):
-            from .ui.main import run as run_window
+        if args.self_test:
+            from .self_test import run as run_self_test
 
-            sys.exit(
-                run_window(
-                    config,
-                    lambda changed: save_config(changed, path),
-                    path.parent,
-                    first_run and not args.language,
-                )
-            )
+            try:
+                run_self_test(config.language)
+            except Exception:
+                logging.exception("The self-test has failed")
+                sys.exit(1)
+            return
         if config.push_to_talk is None and not args.download_models:
             sys.exit("Choose a push-to-talk button first: voice-engineer --bind")
 

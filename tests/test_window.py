@@ -1,8 +1,10 @@
 import os
 import queue
+import tempfile
 import threading
 import time
 import unittest
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -82,6 +84,9 @@ class WindowTest(unittest.TestCase):
 
     def open(self, binding=KEY, first_run=False, overlay=False, position=None, **changes):
         self.config = Config(binding, "en", overlay, position)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.log = Path(folder.name) / "voice-engineer.log"
         self.saved = []
         self.save_error = None
         self.assistant = FakeAssistant(self.config)
@@ -90,7 +95,7 @@ class WindowTest(unittest.TestCase):
         self.controller = Controller(self.assistant.create)
         self.closed = []
         self.controller.closed.connect(lambda: self.closed.append(True))
-        self.window = Window(self.controller, self.config, self.save, first_run)
+        self.window = Window(self.controller, self.config, self.save, self.log, first_run)
         self.window.show()
         self.addCleanup(self.close)
 
@@ -299,6 +304,30 @@ class WindowTest(unittest.TestCase):
         self.show_status(State.LISTENING)
         self.wait_for_title("Listening")
         self.assertNotEqual(self.window.overlay.grab().toImage(), before)
+
+    def test_log(self):
+        self.open()
+        log = self.window.log_window
+        self.log.write_bytes("первая\nвтор".encode())
+        self.window.log_button.click()
+        self.assertTrue(log.isVisible())
+        self.assertEqual(log.text.toPlainText(), "первая")
+        with self.log.open("ab") as file:
+            file.write("ая\nтретья\n".encode())
+        log.refresh()
+        self.assertEqual(log.text.toPlainText(), "первая\nвторая\nтретья")
+        self.log.write_bytes(b"new\n")  # Rotated.
+        log.refresh()
+        self.assertTrue(log.text.toPlainText().endswith("третья\nnew"))
+        log.copy.click()
+        self.assertEqual(QApplication.clipboard().text(), log.text.toPlainText())
+        self.close()
+        self.assertFalse(log.isVisible())
+
+    def test_log_without_a_file(self):
+        self.open()
+        self.window.log_button.click()
+        self.assertEqual(self.window.log_window.text.toPlainText(), "")
 
     def test_settings_cannot_be_saved(self):
         self.open()
