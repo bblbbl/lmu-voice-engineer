@@ -15,6 +15,7 @@ from typing import Any, Protocol
 from .game.client import PitMenu as RawPitMenu
 from .game.pit_menu import PitMenu
 from .game.telemetry import Telemetry
+from .version import VERSION
 
 
 class _Client(Protocol):
@@ -29,7 +30,11 @@ def collect(client: _Client, reader: _Reader) -> dict[str, Any]:
     raw = _attempt(client.get_pit_menu)
     menu = PitMenu(raw) if isinstance(raw, list) else None
     return {
-        "system": {"python": platform.python_version(), "os": platform.platform()},
+        "system": {
+            "version": VERSION,
+            "python": platform.python_version(),
+            "os": platform.platform(),
+        },
         "telemetry": _attempt(lambda: _telemetry(reader.read())),
         # How the assistant understands the menu, to compare with the raw one.
         "understood": None if menu is None else _understood(menu),

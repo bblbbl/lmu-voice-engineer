@@ -16,6 +16,7 @@ from voice_engineer import log
 from voice_engineer.__main__ import main
 from voice_engineer.config import Config, load_config, save_config
 from voice_engineer.ui import messages
+from voice_engineer.version import VERSION
 
 
 class MainTest(unittest.TestCase):
@@ -123,7 +124,9 @@ class LogTest(unittest.TestCase):
             patch("threading.excepthook"),
             patch("logging.basicConfig") as configure,
         ):
-            log.set_up(Path(folder))
+            with self.assertLogs("voice_engineer.log") as logs:
+                log.set_up(Path(folder))
+            self.assertIn(VERSION, logs.output[0])
             (handler,) = configure.call_args.kwargs["handlers"]
             handler.close()
             self.assertIsInstance(handler, RotatingFileHandler)
