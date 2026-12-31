@@ -1,14 +1,18 @@
-"""Icons of the assistant's states, drawn so that they stay sharp at any size.
+"""The icon of the program and the icons of the assistant's states.
 
-They differ in shape and not only in colour, to be told apart at a glance and by
-colour-blind drivers.
+The states are drawn, so that they stay sharp at any size. They differ in shape
+and not only in colour, to be told apart at a glance and by colour-blind drivers.
 """
 
+from importlib.resources import files
+
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import QWidget
 
 from ..status import State
+
+APP_ICON_SIZES = (16, 20, 24, 32, 48, 64, 128, 256)  # Those Windows asks for.
 
 COLORS = {
     State.NOT_READY: QColor("#8b95a3"),
@@ -104,13 +108,22 @@ def _microphone(painter: QPainter, color: QColor) -> None:
     painter.drawLine(QPointF(-9, 24), QPointF(9, 24))
 
 
-def state_icon(state: State, size: int = 64) -> QIcon:
-    pixmap = QPixmap(size, size)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    paint_state(painter, QRectF(pixmap.rect()), state)
-    painter.end()
-    return QIcon(pixmap)
+def app_icon() -> QIcon:
+    """The icon of the program, from a square picture with a transparent background."""
+    picture = QImage.fromData((files(__package__) / "icon.png").read_bytes())
+    icon = QIcon()
+    for size in APP_ICON_SIZES:
+        icon.addPixmap(
+            QPixmap.fromImage(
+                picture.scaled(
+                    size,
+                    size,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
+        )
+    return icon
 
 
 class StateIcon(QWidget):

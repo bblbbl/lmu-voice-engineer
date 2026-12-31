@@ -26,7 +26,7 @@ from ..locales import LANGUAGES, Locale, load_locale
 from ..speech.audio import UNKNOWN_WORD, SpeechError
 from ..status import Problem, State, Status
 from .controller import Controller, Task
-from .icons import StateIcon, state_icon
+from .icons import StateIcon
 from .overlay import Overlay
 
 _log = logging.getLogger(__name__)
@@ -92,8 +92,7 @@ class Window(QWidget):
         self.setObjectName("window")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setStyleSheet(STYLE)
-        self.setWindowTitle("Voice Engineer")
-        self.setWindowIcon(state_icon(State.LISTENING))
+        self.setWindowTitle("LMU Voice Engineer")
         self.resize(480, 640)
         self.setMinimumSize(400, 480)
 
@@ -134,7 +133,7 @@ class Window(QWidget):
         layout.setSpacing(12)
         layout.addStretch()
         title = _label("title")
-        title.setText("Voice Engineer")
+        title.setText("LMU Voice Engineer")
         hint = _label("muted")
         hint.setText("Выбери язык · Choose a language")
         for label in (title, hint):

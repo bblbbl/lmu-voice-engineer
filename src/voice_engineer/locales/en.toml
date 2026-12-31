@@ -151,7 +151,7 @@ error_models = "The speech models could not be loaded."
 error_input = "Buttons and keys cannot be read."
 error_file = "The settings could not be saved."
 error_unexpected = "Something went wrong. See the log for details."
-already_running = "Voice Engineer is already running."
+already_running = "LMU Voice Engineer is already running."
 
 # Shown in the window. Every phrase has to be understood by the parser.
 [[examples]]

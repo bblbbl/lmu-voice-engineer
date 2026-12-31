@@ -18,7 +18,7 @@ from voice_engineer.locales import LANGUAGES, load_locale
 from voice_engineer.speech.audio import ModelError
 from voice_engineer.status import Problem, State, Status
 from voice_engineer.ui.controller import Controller
-from voice_engineer.ui.icons import paint_state
+from voice_engineer.ui.icons import APP_ICON_SIZES, app_icon, paint_state
 from voice_engineer.ui.window import Window
 
 KEY = KeyboardBinding("f13")
@@ -327,6 +327,14 @@ class TextsTest(unittest.TestCase):
 
 
 class IconTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.qt = QApplication.instance() or QApplication([])
+
+    def test_app_icon(self):
+        sizes = {(size.width(), size.height()) for size in app_icon().availableSizes()}
+        self.assertEqual(sizes, {(size, size) for size in APP_ICON_SIZES})
+
     def test_states_differ_in_shape(self):
         shapes = set()
         for state in State:

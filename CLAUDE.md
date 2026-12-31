@@ -17,7 +17,7 @@ Status: early development. Run these inside a virtual environment:
 - Diagnose: `voice-engineer --diagnose` saves the pit menu, how we understand it, and telemetry to `%APPDATA%\voice-engineer`, changing nothing. The log is in the same folder. Neither belongs in the repository: they contain driver names.
 - CI: GitHub Actions runs the tests on Windows for every push, including those skipped on other systems. There is no game, microphone or wheel there.
 - Models: not in git. At the first start `speech/models.py` downloads those of the chosen language to `%LOCALAPPDATA%\voice-engineer\models` (`%PROGRAMDATA%` if the user name is not ASCII, because Vosk may fail to open such a path; not verified) and checks their SHA-256. `voice-engineer --download-models` does only that. If the repository has a `models/` folder, it is used instead; create an empty one to download there. A new model needs an entry in `DOWNLOADS`.
-- Run: `voice-engineer` opens the window; `--console` runs without it. Outside Windows the window opens too, but buttons cannot be read. `--language en` or `--language ru` switches the language and remembers it; the first start asks for it.
+- Run: `voice-engineer` (or `make run`, with options in `ARGS="..."`) opens the window; `--console` runs without it. Outside Windows the window opens too, but buttons cannot be read. `--language en` or `--language ru` switches the language and remembers it; the first start asks for it.
 - Choose the push-to-talk button (Windows only): `voice-engineer --bind`. It is saved to `%APPDATA%\voice-engineer\config.json`.
 - Test: `python -m unittest discover tests` (or `make test`, which uses `.venv` without activating it)
 
