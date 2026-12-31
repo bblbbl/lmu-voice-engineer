@@ -16,7 +16,9 @@ from ..commands import (
     Compound,
     KeepTyres,
     RefuelToFinish,
+    Repair,
     SetFuel,
+    SetRepair,
     SetVirtualEnergy,
     Wheel,
 )
@@ -51,6 +53,8 @@ class Parser:
             return _parse_amount(numbers, meanings - {"and"})
         if "finish" in meanings:
             return _parse_finish(tokens, meanings)
+        if "repair" in meanings:
+            return _parse_repair(tokens, meanings)
         return _parse_tyres(tokens, meanings)
 
     def _tokenize(self, text: str) -> _Tokens | None:
@@ -107,6 +111,23 @@ def _parse_finish(tokens: _Tokens, meanings: set[str]) -> Command | None:
     if meanings - {"action", "refuel", "energy", "finish"}:
         return None
     return RefuelToFinish()
+
+
+def _parse_repair(tokens: _Tokens, meanings: set[str]) -> Command | None:
+    # Repeated words are a sign of unrelated speech.
+    if len(tokens) != len(meanings):
+        return None
+    # "And" is often missed or heard by mistake, "damage" adds nothing.
+    what = meanings - {"repair", "and", "damage"}
+    if what == {"keep"}:
+        return SetRepair(Repair.NONE)
+    if what in ({"all"}, {"body", "suspension"}):
+        return SetRepair(Repair.ALL)
+    if what == {"body"}:
+        return SetRepair(Repair.BODY)
+    # "Do not repair the body" says nothing about the rest, and the game cannot
+    # repair the suspension alone.
+    return None
 
 
 def _parse_tyres(tokens: _Tokens, meanings: set[str]) -> Command | None:

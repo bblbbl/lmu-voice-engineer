@@ -27,6 +27,12 @@ class Compound(Enum):
     WET = "wet"
 
 
+class Repair(Enum):
+    NONE = "none"
+    BODY = "body"
+    ALL = "all"
+
+
 @dataclass(frozen=True)
 class RefuelToFinish:
     """Take enough fuel, and virtual energy if used, to finish with a spare lap."""
@@ -71,4 +77,13 @@ class KeepTyres:
     """Do not change any tyres."""
 
 
-Command = RefuelToFinish | SetVirtualEnergy | SetFuel | ChangeTyres | KeepTyres
+@dataclass(frozen=True)
+class SetRepair:
+    """Choose what is repaired during the stop."""
+
+    repair: Repair
+
+
+Command = (
+    RefuelToFinish | SetVirtualEnergy | SetFuel | ChangeTyres | KeepTyres | SetRepair
+)

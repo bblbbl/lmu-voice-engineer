@@ -16,6 +16,7 @@ from .engineer.results import (
     Failed,
     RefuelSet,
     RefuelToFinishSet,
+    RepairSet,
     Result,
     TyresSet,
 )
@@ -49,6 +50,8 @@ class Responder:
                 return self._locale.failures[reason.name.lower()]
             case TyresSet(tyres):
                 return self._tyres(tyres)
+            case RepairSet(repair):
+                return self._locale.repairs[repair.value]
             case RefuelSet():
                 return self._refuel(result)
             case RefuelToFinishSet():

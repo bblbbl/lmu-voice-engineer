@@ -1,12 +1,13 @@
 import unittest
 from dataclasses import fields
 
-from voice_engineer.commands import LEFT_WHEELS, Compound, Wheel
+from voice_engineer.commands import LEFT_WHEELS, Compound, Repair, Wheel
 from voice_engineer.engineer.results import (
     Failed,
     Failure,
     RefuelSet,
     RefuelToFinishSet,
+    RepairSet,
     TyresSet,
 )
 from voice_engineer.locales import LANGUAGES, Locale, load_locale
@@ -71,6 +72,14 @@ class ResponderTest(unittest.TestCase):
             "Меняем переднюю левую и заднюю левую и заднюю правую на медиум.",
             "Changing front left and rear left and rear right to medium.",
         )
+
+    def test_repairs(self):
+        self.check(RepairSet(Repair.NONE), "Ремонта не будет.", "No repairs.")
+        self.check(RepairSet(Repair.ALL), "Чиним всё.", "Repairing everything.")
+        for language in LANGUAGES:
+            responder = Responder(load_locale(language))
+            texts = {responder.describe(RepairSet(repair)) for repair in Repair}
+            self.assertEqual(len(texts), len(Repair))
 
     def test_every_failure_has_a_text(self):
         for language in LANGUAGES:

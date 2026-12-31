@@ -4,7 +4,7 @@ import copy
 import re
 from typing import Any, TypeVar
 
-from ..commands import Compound, Wheel
+from ..commands import Compound, Repair, Wheel
 from .client import ClientError, GameResponseError
 from .client import PitMenu as RawPitMenu
 
@@ -20,6 +20,7 @@ _TYRES = {
     Wheel.REAR_LEFT: "RL TIRE:",
     Wheel.REAR_RIGHT: "RR TIRE:",
 }
+_DAMAGE = "DAMAGE:"
 _NO_CHANGE = 0  # The first setting of every tyre item.
 _COMPOUND_WORDS = {
     "soft": Compound.SOFT,
@@ -27,6 +28,12 @@ _COMPOUND_WORDS = {
     "hard": Compound.HARD,
     "wet": Compound.WET,
     "rain": Compound.WET,
+}
+_REPAIR_WORDS = {
+    "not": Repair.NONE,
+    "no": Repair.NONE,
+    "all": Repair.ALL,
+    "body": Repair.BODY,
 }
 _LITRES_PER_GALLON = 3.785411784
 
@@ -107,6 +114,27 @@ class PitMenu:
         if len(tyres) == len(Wheel) and len(compounds) == 1 and self._find(_ALL_TYRES):
             self._select_compound(_ALL_TYRES, compounds.pop())
 
+    @property
+    def repair_options(self) -> list[Repair | None]:
+        """None is an option that is not recognized. Empty if there is no item."""
+        if self._find(_DAMAGE) is None:
+            return []
+        return [_repair(text) for text in self._texts(_DAMAGE)]
+
+    @property
+    def repair(self) -> Repair:
+        repair = self._chosen(_DAMAGE, self.repair_options)
+        if repair is None:
+            raise GameResponseError(f"{_DAMAGE} is set to an unknown option")
+        return repair
+
+    @repair.setter
+    def repair(self, repair: Repair) -> None:
+        options = self.repair_options
+        if repair not in options:
+            raise SettingUnavailableError(f"{_DAMAGE} has no {repair.value} option")
+        self._select(_DAMAGE, options.index(repair))
+
     def _select_compound(self, name: str, compound: Compound | None) -> None:
         compounds = self._compounds(name)
         if compound is None:
@@ -173,6 +201,13 @@ def _litres(text: str) -> float:
     # For example "80L/12 laps" or "21.1gal/12 laps".
     amount = _number(text)
     return amount * _LITRES_PER_GALLON if "gal" in text.lower() else amount
+
+
+def _repair(text: str) -> Repair | None:
+    # For example "Do Not Repair", "Repair Body" or "N/A".
+    words = re.findall(r"[a-z]+", text.lower())
+    found = {_REPAIR_WORDS[word] for word in words if word in _REPAIR_WORDS}
+    return found.pop() if len(found) == 1 else None
 
 
 def _compound(setting: dict[str, Any]) -> Compound | None:

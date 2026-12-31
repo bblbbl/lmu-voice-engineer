@@ -6,7 +6,7 @@ The values are those read back from the game after the change.
 from dataclasses import dataclass
 from enum import Enum, auto
 
-from ..commands import Compound, Wheel
+from ..commands import Compound, Repair, Wheel
 
 
 @dataclass(frozen=True)
@@ -34,6 +34,11 @@ class TyresSet:
     tyres: dict[Wheel, Compound | None]
 
 
+@dataclass(frozen=True)
+class RepairSet:
+    repair: Repair
+
+
 class Failure(Enum):
     GAME_UNAVAILABLE = auto()  # Closed or not responding.
     GAME_ERROR = auto()  # Answered with something unexpected.
@@ -41,6 +46,7 @@ class Failure(Enum):
     NOT_A_RACE = auto()
     NOT_ENOUGH_LAPS = auto()  # Consumption is not known yet.
     NOT_AVAILABLE = auto()  # This car or race does not offer the setting.
+    REPAIR_NOT_OFFERED = auto()  # Perhaps there is no such damage.
     NOT_CONFIRMED = auto()  # The driver has to check the pit menu.
 
 
@@ -51,4 +57,4 @@ class Failed:
     reason: Failure
 
 
-Result = RefuelSet | RefuelToFinishSet | TyresSet | Failed
+Result = RefuelSet | RefuelToFinishSet | TyresSet | RepairSet | Failed

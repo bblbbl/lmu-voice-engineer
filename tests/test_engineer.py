@@ -9,7 +9,9 @@ from voice_engineer.commands import (
     Compound,
     KeepTyres,
     RefuelToFinish,
+    Repair,
     SetFuel,
+    SetRepair,
     SetVirtualEnergy,
     Wheel,
 )
@@ -18,6 +20,7 @@ from voice_engineer.engineer.results import (
     Failed,
     Failure,
     RefuelSet,
+    RepairSet,
     TyresSet,
 )
 from voice_engineer.game.client import GameResponseError, GameUnavailableError
@@ -316,6 +319,41 @@ class EngineerTest(unittest.TestCase):
     def test_applied_despite_an_error(self):
         self.game.set_error = GameUnavailableError("timeout")
         self.assertEqual(self.engineer.execute(SetVirtualEnergy(80)).energy, 80)
+
+    # Repairs
+
+    def use_damage(self, *texts, current=0):
+        self.use([*energy_menu(), item("DAMAGE:", current, texts)])
+
+    def test_repair(self):
+        texts = ("Do Not Repair", "Repair Body", "Repair All")
+        for index, repair in enumerate(Repair):
+            with self.subTest(repair):
+                self.use_damage(*texts, current=(index + 1) % 3)
+                before = [i for i in self.game.menu if i["name"] != "DAMAGE:"]
+                result = self.engineer.execute(SetRepair(repair))
+                self.assertEqual(result, RepairSet(repair))
+                self.assertEqual(self.game.setting("DAMAGE:"), index)
+                after = [i for i in self.game.menu if i["name"] != "DAMAGE:"]
+                self.assertEqual(after, before)
+
+    def test_repair_is_found_by_its_label(self):
+        self.use_damage("Repair All", "Repair Body", "Do Not Repair")
+        self.engineer.execute(SetRepair(Repair.NONE))
+        self.assertEqual(self.game.setting("DAMAGE:"), 2)
+
+    def test_repair_that_is_not_offered(self):
+        command = SetRepair(Repair.BODY)
+        self.assert_failed(command, Failure.REPAIR_NOT_OFFERED)  # No such item.
+        for texts in (("N/A",), ("Do Not Repair", "Repair All")):
+            with self.subTest(texts):
+                self.use_damage(*texts)
+                self.assert_failed(command, Failure.REPAIR_NOT_OFFERED)
+
+    def test_repair_is_not_confirmed(self):
+        self.use_damage("Do Not Repair", "Repair All")
+        self.game.ignore_changes = True
+        self.assert_failed(SetRepair(Repair.ALL), Failure.NOT_CONFIRMED, sent=1)
 
     def test_poll_survives_bad_telemetry(self):
         def fail():

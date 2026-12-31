@@ -58,12 +58,13 @@ To change a setting: GET the list, find the item by `name`, change its `currentS
 - For `VIRTUAL ENERGY:`, existing tools treat `currentSetting` directly as a percentage.
 - Known names, including the trailing colon: `VIRTUAL ENERGY:`, `FUEL RATIO:`, `FUEL:`, `TIRES:`, `FL TIRE:` / `FR` / `RL` / `RR`, `FL PRESS:` / `FR` / `RL` / `RR`, `DAMAGE:`, `REPLACE BRAKES:`, `DRIVER:`.
 - Learned from how Simulator Controller reads the menu: fuel in litres = `FUEL RATIO:` text * `VIRTUAL ENERGY:` percent; setting 0 of the tyre items means no change; tyre settings carry the compound in a `type` field; `FUEL:` texts look like `80L/12 laps`.
+- `DAMAGE:` has three options, confirmed by the user: nothing, bodywork, everything. The labels come from other tools: `Do Not Repair`, `Repair Body`, `Repair All`, and `N/A` when there is nothing to repair; the item may also be missing then. They are matched by the words in the label.
 - Items differ by car (e.g. virtual energy or plain fuel), so treat a missing item as "not available for this car".
 - Fuel labels may be in litres or gallons.
 
 Use only the local game API. Do not call Studio 397's online services.
 
-## First version: refuelling and tyres
+## First version: refuelling, tyres and repairs
 
 Commands are defined in `commands.py`. Other pit settings come later.
 
@@ -77,6 +78,7 @@ Commands are defined in `commands.py`. Other pit settings come later.
 - Cars without virtual energy (a plain `FUEL:` item in litres) are supported too: only the fuel is calculated.
 - The stop is assumed to be at the end of the current lap. A timed race ends when the leader crosses the line after the clock runs out, so the laps left depend on the leader's pace too.
 - Not verified in the game: the rule about the leader, that `FUEL:` is the total after the stop, that the menu's `FUEL RATIO:` `settings` list contains only the values allowed in the race.
+- Repairs: nothing, bodywork or everything. "Suspension" is a known word only to reject it alone, as the game cannot repair just that, and to understand "body and suspension" as everything. "Do not repair the body" is rejected, because it says nothing about the rest. An option the menu does not have is reported and nothing is changed.
 - Tyres: most classes have only medium and wet; hypercars also have soft and hard. Offer what the menu contains.
 
 ## Architecture
