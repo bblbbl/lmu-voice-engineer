@@ -12,3 +12,10 @@ run:
 .PHONY: test
 test:
 	$(PYTHON) -m unittest discover tests
+
+.PHONY: coverage
+coverage:
+	$(PYTHON) -m coverage erase
+	$(PYTHON) -m coverage run -m unittest discover tests
+	$(PYTHON) -m coverage combine
+	$(PYTHON) -m coverage report

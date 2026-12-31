@@ -1,0 +1,28 @@
+name: Dependencies
+
+on:
+  pull_request:
+    paths: [pyproject.toml, .github/workflows/dependencies.yml]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"  # New vulnerabilities appear without any commits.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vulnerabilities:
+    # The dependencies differ by system, and the users are on Windows.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install pip-audit
+      # Checks the versions that a new user would get today, including indirect
+      # dependencies.
+      - run: pip-audit --progress-spinner off --desc on .

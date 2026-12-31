@@ -18,9 +18,26 @@ dependencies = [
     "vosk>=0.3.44",  # The latest release for macOS; Windows has 0.3.45.
 ]
 
+[project.optional-dependencies]
+dev = ["coverage>=7.6"]
+
 [project.scripts]
 voice-engineer = "voice_engineer.__main__:main"
 
 [tool.setuptools.package-data]
 "voice_engineer.locales" = ["*.toml"]
 "voice_engineer.ui" = ["*.png"]
+
+[tool.coverage.run]
+branch = true
+parallel = true  # `coverage combine` then applies the paths below.
+source_pkgs = ["voice_engineer"]
+omit = ["*/lmu_shared_memory/*"]  # Copied from another project.
+
+[tool.coverage.paths]
+# In CI the installed package is tested, but the report is about the repository.
+source = ["src", "*/site-packages"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
