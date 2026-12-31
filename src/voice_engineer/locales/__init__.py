@@ -28,6 +28,7 @@ class Locale:
     units: dict[str, list[str]]  # Forms in the order of the plural rule.
     wheels: dict[str, str]
     compounds: dict[str, str]
+    repairs: dict[str, str]
     responses: dict[str, str]
     failures: dict[str, str]
     ui: dict[str, str]

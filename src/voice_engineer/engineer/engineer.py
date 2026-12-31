@@ -12,7 +12,9 @@ from ..commands import (
     Compound,
     KeepTyres,
     RefuelToFinish,
+    Repair,
     SetFuel,
+    SetRepair,
     SetVirtualEnergy,
     Wheel,
 )
@@ -33,6 +35,7 @@ from .results import (
     Failure,
     RefuelSet,
     RefuelToFinishSet,
+    RepairSet,
     Result,
     TyresSet,
 )
@@ -127,6 +130,13 @@ class Engineer:
             case KeepTyres():
                 menu.set_tyres(dict.fromkeys(Wheel, None))
                 return TyresSet(self._apply(menu, _tyres).tyres)
+            case SetRepair(repair):
+                options = menu.repair_options
+                if repair not in options:
+                    _log.info("No %s repair among %s", repair.value, options)
+                    raise _CommandFailed(Failure.REPAIR_NOT_OFFERED)
+                menu.repair = repair
+                return RepairSet(self._apply(menu, _repair).repair)
 
     def _refuel_to_finish(self, menu: PitMenu) -> RefuelToFinishSet:
         now = self._read_telemetry()
@@ -195,6 +205,10 @@ class Engineer:
 
 def _tyres(menu: PitMenu) -> dict[Wheel, Compound | None]:
     return menu.tyres
+
+
+def _repair(menu: PitMenu) -> Repair:
+    return menu.repair
 
 
 def _refuel_result(menu: PitMenu) -> RefuelSet:

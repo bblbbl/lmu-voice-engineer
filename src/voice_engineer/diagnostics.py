@@ -52,6 +52,12 @@ def _understood(menu: PitMenu) -> dict[str, Any]:
             for wheel, compounds in menu.tyre_options.items()
         },
     }
+    parts |= {
+        "repair": lambda: menu.repair.value,
+        "repair_options": lambda: [
+            option.value if option else None for option in menu.repair_options
+        ],
+    }
     if menu.uses_energy:
         parts |= {
             "energy": lambda: menu.energy,

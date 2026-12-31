@@ -7,7 +7,11 @@ litres = ["litre", "litres", "liter", "liters"]
 finish = ["finish", "end"]
 tyres = ["tyre", "tyres", "tire", "tires", "wheel", "wheels", "rubber"]
 keep = ["no", "not", "don't", "keep", "leave", "without"]
-all = ["all", "four"]
+all = ["all", "four", "everything"]
+repair = ["repair", "repairs"]
+damage = ["damage"]
+body = ["body", "bodywork"]
+suspension = ["suspension"]
 front = ["front", "fronts"]
 rear = ["rear", "rears", "back"]
 left = ["left"]
@@ -85,6 +89,11 @@ medium = "medium"
 hard = "hard"
 wet = "wet"
 
+[repairs]
+none = "No repairs."
+body = "Repairing the bodywork only."
+all = "Repairing everything."
+
 [responses]
 energy = "Energy {percent}, ratio {ratio}, {litres}."
 fuel = "Fuel {litres}."
@@ -104,6 +113,7 @@ not_in_car = "You are not in the car, nothing changed."
 not_a_race = "This is not a race, I can't plan to the finish."
 not_enough_laps = "Not enough data on consumption, I need a few more laps."
 not_available = "That setting is not available for this car."
+repair_not_offered = "The pit menu does not offer that repair now, nothing changed."
 not_confirmed = "I can't confirm the change, check the pit menu."
 
 [ui]
@@ -185,3 +195,15 @@ meaning = "A single tyre"
 [[examples]]
 phrase = "keep tyres"
 meaning = "Leave the tyres that are on the car"
+
+[[examples]]
+phrase = "repair everything"
+meaning = "Bodywork and suspension"
+
+[[examples]]
+phrase = "repair the body"
+meaning = "Only the bodywork, not the suspension"
+
+[[examples]]
+phrase = "no repairs"
+meaning = "Repair nothing"

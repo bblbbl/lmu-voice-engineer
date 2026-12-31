@@ -8,7 +8,9 @@ from voice_engineer.commands import (
     Compound,
     KeepTyres,
     RefuelToFinish,
+    Repair,
     SetFuel,
+    SetRepair,
     SetVirtualEnergy,
     Wheel,
 )
@@ -49,7 +51,24 @@ PHRASES = {
         "шины не менять": KeepTyres(),
         "без замены шин": None,
         "оставь шины": KeepTyres(),
+        "почини всё": SetRepair(Repair.ALL),
+        "почини все повреждения": SetRepair(Repair.ALL),
+        "полный ремонт": SetRepair(Repair.ALL),
+        "почини кузов и подвеску": SetRepair(Repair.ALL),
+        "почини кузов": SetRepair(Repair.BODY),
+        "почини подвеску": None,
+        "без ремонта": SetRepair(Repair.NONE),
+        "не чинить": SetRepair(Repair.NONE),
+        "не чини повреждения": SetRepair(Repair.NONE),
         # Not clear enough to act on.
+        "ремонт": None,
+        "кузов": None,
+        "не чини подвеску": None,
+        "не меняй ремонт": None,
+        "почини все шины": None,
+        "почини все почини": None,
+        "почини переднюю левую": None,
+        "почини всё и залей восемьдесят литров": None,
         "": None,
         "залей": None,
         "шины": None,
@@ -91,6 +110,16 @@ PHRASES = {
         "wets": ChangeTyres(compound=WET),
         "don't change tyres": KeepTyres(),
         "no tires": KeepTyres(),
+        "repair everything": SetRepair(Repair.ALL),
+        "repair all damage": SetRepair(Repair.ALL),
+        "repair the body and the suspension": SetRepair(Repair.ALL),
+        "repair the bodywork": SetRepair(Repair.BODY),
+        "repair suspension": None,
+        "no repairs": SetRepair(Repair.NONE),
+        "don't repair the damage": SetRepair(Repair.NONE),
+        "don't repair the body": None,
+        "repair": None,
+        "repair front left": None,
         "fuel eighty": None,
         "energy to percent": None,
         "energy two percent": None,
@@ -110,6 +139,7 @@ class ParserTest(unittest.TestCase):
 
     def test_examples_in_the_window(self):
         kinds = {RefuelToFinish, SetVirtualEnergy, SetFuel, ChangeTyres, KeepTyres}
+        kinds.add(SetRepair)
         by_language = []
         for language in PHRASES:
             locale = load_locale(language)
