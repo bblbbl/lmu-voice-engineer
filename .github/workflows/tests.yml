@@ -3,7 +3,9 @@ name: Tests
 on:
   pull_request:
   push:
-    branches: [main]  # Other branches are tested in their pull requests.
+    # Other branches are tested in their pull requests.
+    branches: [main, "release/**"]
+  workflow_call:  # From release.yml.
   workflow_dispatch:
 
 permissions:
