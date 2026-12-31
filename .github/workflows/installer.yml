@@ -53,6 +53,13 @@ jobs:
           $process = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/LOG=install.log" -Wait -PassThru
           Get-Content install.log -Tail 20
           if ($process.ExitCode) { exit $process.ExitCode }
+      - name: Check the licenses
+        run: |
+          $folder = "C:\Program Files\LMU Voice Engineer"
+          foreach ($file in "LICENSE.txt", "THIRD-PARTY.md", "THIRD-PARTY-LICENSES.txt") {
+            if (-not (Test-Path "$folder\$file")) { throw "$file is missing" }
+          }
+          if (Get-ChildItem $folder -Recurse -Filter "*asio*") { throw "ASIO is included" }
       - name: Say and recognize a command in both languages
         run: |
           $env:PATH = "C:\Windows\System32;C:\Windows"
