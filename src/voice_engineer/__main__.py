@@ -8,7 +8,7 @@ from pathlib import Path
 from .config import Config, ConfigError, default_path, load_config, save_config
 from .input import InputUnavailableError, open_devices
 from .input.push_to_talk import detect_binding
-from .locales import LANGUAGES
+from .locales import LANGUAGES, load_locale
 
 BIND_TIMEOUT = 15.0
 
@@ -69,6 +69,11 @@ def main() -> None:
         action="store_true",
         help="save what the game shows to a file, without changing anything",
     )
+    parser.add_argument(
+        "--download-models",
+        action="store_true",
+        help="download the speech models for the language now, not at the first start",
+    )
     args = parser.parse_args()
     path = default_path()
     if args.diagnose:
@@ -84,14 +89,23 @@ def main() -> None:
         if args.bind:
             bind(config, path)
             return
-        if config.push_to_talk is None:
+        if config.push_to_talk is None and not args.download_models:
             sys.exit("Choose a push-to-talk button first: voice-engineer --bind")
 
-        # Imported late: the speech libraries are slow to load.
-        from .app import run
         from .speech.audio import SpeechError
+        from .speech.models import ensure_models, models_folder
 
         try:
+            try:
+                ensure_models(load_locale(config.language), models_folder())
+            except KeyboardInterrupt:
+                sys.exit("The download was cancelled.")
+            if args.download_models:
+                return
+
+            # Imported late: the speech libraries are slow to load.
+            from .app import run
+
             run(config)
         except SpeechError as error:
             sys.exit(str(error))

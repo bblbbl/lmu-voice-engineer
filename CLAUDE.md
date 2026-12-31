@@ -16,7 +16,7 @@ Status: early development. Run these inside a virtual environment:
 - Setup: `pip install -e .`
 - Diagnose: `voice-engineer --diagnose` saves the pit menu, how we understand it, and telemetry to `%APPDATA%\voice-engineer`, changing nothing. The log is in the same folder. Neither belongs in the repository: they contain driver names.
 - CI: GitHub Actions runs the tests on Windows for every push, including those skipped on other systems. There is no game, microphone or wheel there.
-- Models: not in git, kept in `models/`. Unpack `vosk-model-small-ru-0.22` and `vosk-model-small-en-us-0.15` from https://alphacephei.com/vosk/models there, and add the `.onnx` and `.onnx.json` files of the voices `ru_RU-denis-medium` and `en_US-joe-medium` from https://huggingface.co/rhasspy/piper-voices.
+- Models: not in git. At the first start `speech/models.py` downloads those of the chosen language to `%LOCALAPPDATA%\voice-engineer\models` (`%PROGRAMDATA%` if the user name is not ASCII, because Vosk may fail to open such a path; not verified) and checks their SHA-256. `voice-engineer --download-models` does only that. If the repository has a `models/` folder, it is used instead; create an empty one to download there. A new model needs an entry in `DOWNLOADS`.
 - Run: `voice-engineer` (Windows only). `--language en` or `--language ru` switches the language and remembers it; the default is Russian.
 - Choose the push-to-talk button (Windows only): `voice-engineer --bind`. It is saved to `%APPDATA%\voice-engineer\config.json`.
 - Test: `python -m unittest discover tests` (or `make test`, which uses `.venv` without activating it)

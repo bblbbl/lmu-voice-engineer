@@ -7,7 +7,6 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Protocol
 
 from .commands import Command
@@ -21,6 +20,7 @@ from .intents.parser import Parser
 from .locales import load_locale
 from .responses import Responder
 from .speech.audio import Audio, SpeechError
+from .speech.models import models_folder
 from .speech.player import Player
 from .speech.recognizer import Recognition, Recognizer
 from .speech.recorder import Recorder
@@ -28,9 +28,6 @@ from .speech.synthesizer import Synthesizer
 
 POLL_SECONDS = 0.2
 MIN_RECORDING_SECONDS = 0.3  # Anything shorter is an accidental press.
-
-# In development the models are in the root of the repository.
-MODELS_PATH = Path(__file__).parents[2] / "models"
 
 _log = logging.getLogger(__name__)
 
@@ -217,12 +214,13 @@ def run(config: Config) -> None:
 def create_app(language: str, engineer: _Engineer) -> App:
     """Load the models for a language. Raises SpeechError if one is missing."""
     locale = load_locale(language)
+    models = models_folder()
     return App(
         Recorder(),
-        Recognizer(MODELS_PATH / locale.recognition_model, locale.vocabulary),
+        Recognizer(models / locale.recognition_model, locale.vocabulary),
         Parser(locale),
         engineer,
         Responder(locale),
-        Synthesizer(MODELS_PATH / f"{locale.voice}.onnx"),
+        Synthesizer(models / f"{locale.voice}.onnx"),
         Player(),
     )
