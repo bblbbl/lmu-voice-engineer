@@ -136,7 +136,9 @@ def _parse_tyres(tokens: _Tokens, meanings: set[str]) -> Command | None:
     compounds = meanings & _COMPOUNDS.keys()
     if "keep" in meanings:
         # "Do not change the left tyres" says nothing about the others.
-        only_keep = "tyres" in meanings and not compounds and not meanings & _SIDES.keys()
+        only_keep = (
+            "tyres" in meanings and not compounds and not meanings & _SIDES.keys()
+        )
         return KeepTyres() if only_keep else None
     if len(compounds) > 1 or not (compounds or "action" in meanings):
         return None

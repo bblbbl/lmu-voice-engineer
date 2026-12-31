@@ -29,9 +29,7 @@ class MainTest(unittest.TestCase):
         self.start(patch("voice_engineer.__main__.default_path", lambda: self.path))
         self.start(patch("voice_engineer.log.set_up"))
         self.run = self.start(patch("voice_engineer.ui.main.run", return_value=0))
-        self.ask = self.start(
-            patch("voice_engineer.ui.messages.ask_to_reset_settings")
-        )
+        self.ask = self.start(patch("voice_engineer.ui.messages.ask_to_reset_settings"))
         self.show = self.start(patch("voice_engineer.ui.messages.show_failure"))
 
     def start(self, patcher):
@@ -39,15 +37,19 @@ class MainTest(unittest.TestCase):
         return patcher.start()
 
     def main(self, *args):
-        with patch.object(sys, "argv", ["voice-engineer", *args]):
-            with self.assertRaises(SystemExit) as exit:
-                main()
+        with (
+            patch.object(sys, "argv", ["voice-engineer", *args]),
+            self.assertRaises(SystemExit) as exit,
+        ):
+            main()
         return exit.exception.code
 
     def test_first_start(self):
         self.assertEqual(self.main(), 0)
         config, _, folder, first_run = self.run.call_args.args
-        self.assertEqual((config, folder, first_run), (Config(), self.path.parent, True))
+        self.assertEqual(
+            (config, folder, first_run), (Config(), self.path.parent, True)
+        )
 
     def test_later_start(self):
         save_config(Config(language="en"), self.path)

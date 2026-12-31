@@ -83,6 +83,8 @@ python -m unittest discover tests
 voice-engineer
 ```
 
+Before you open a pull request, run `ruff check --fix` and `ruff format`: CI checks both.
+
 The architecture, the rules and what is known about the interfaces of the game are described in [CLAUDE.md](CLAUDE.md).
 
 ## License

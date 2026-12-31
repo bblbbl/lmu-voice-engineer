@@ -22,7 +22,9 @@ class ResponderTest(unittest.TestCase):
     def check(self, result, russian, english):
         for language, text in (("ru", russian), ("en", english)):
             with self.subTest(language=language):
-                self.assertEqual(Responder(load_locale(language)).describe(result), text)
+                self.assertEqual(
+                    Responder(load_locale(language)).describe(result), text
+                )
 
     def test_energy(self):
         self.check(

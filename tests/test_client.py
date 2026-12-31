@@ -65,9 +65,7 @@ class ClientTest(unittest.TestCase):
     def test_get_pit_menu(self):
         self.assertEqual(self.client.get_pit_menu(), MENU)
         method, path, _, _ = self.game.requests[0]
-        self.assertEqual(
-            (method, path), ("GET", "/rest/garage/PitMenu/receivePitMenu")
-        )
+        self.assertEqual((method, path), ("GET", "/rest/garage/PitMenu/receivePitMenu"))
 
     def test_set_pit_menu_sends_full_menu(self):
         self.game.body = b""

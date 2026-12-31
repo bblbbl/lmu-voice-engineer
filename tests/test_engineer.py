@@ -46,9 +46,10 @@ def tyre_item(name):
 
 
 def tyre_items():
-    return [tyre_item(f"{name}") for name in (
-        "TIRES:", "FL TIRE:", "FR TIRE:", "RL TIRE:", "RR TIRE:"
-    )]
+    return [
+        tyre_item(f"{name}")
+        for name in ("TIRES:", "FL TIRE:", "FR TIRE:", "RL TIRE:", "RR TIRE:")
+    ]
 
 
 # Built from the notes in CLAUDE.md, not recorded from a running game.
@@ -177,9 +178,7 @@ class EngineerTest(unittest.TestCase):
         self.assertAlmostEqual(result.range_laps, 68 / 2.6)
 
     def test_timed_race(self):
-        self.game.state = replace(
-            self.game.state, total_laps=None, time_left=1000.0
-        )
+        self.game.state = replace(self.game.state, total_laps=None, time_left=1000.0)
         self.drive()
         # We are at the line and the leader is 10 s past it on 90 s laps: the
         # flag falls in 1070 s, so 11 laps in all and 10 after the stop.
@@ -278,8 +277,9 @@ class EngineerTest(unittest.TestCase):
         for tyre in self.game.menu[3:]:
             tyre["settings"].append({"text": "New", "type": "Mystery"})
         self.game.menu[4]["currentSetting"] = 3
-        self.assert_failed(ChangeTyres(LEFT_WHEELS - {Wheel.FRONT_LEFT}, WET),
-                           Failure.GAME_ERROR)
+        self.assert_failed(
+            ChangeTyres(LEFT_WHEELS - {Wheel.FRONT_LEFT}, WET), Failure.GAME_ERROR
+        )
 
     # The game misbehaves
 

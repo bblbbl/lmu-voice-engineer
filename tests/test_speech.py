@@ -125,8 +125,8 @@ class RecognizerTest(unittest.TestCase):
         self.assertEqual(grammar, ["add", "fuel", "ratio", "[unk]"])
 
     def test_warns_about_words_missing_from_model(self):
-        self.Model.return_value.vosk_model_find_word.side_effect = (
-            lambda word: -1 if word == "софт" else 1
+        self.Model.return_value.vosk_model_find_word.side_effect = lambda word: (
+            -1 if word == "софт" else 1
         )
         with self.assertLogs("voice_engineer.speech.recognizer") as logs:
             Recognizer(self.folder, ["софт", "шины"])

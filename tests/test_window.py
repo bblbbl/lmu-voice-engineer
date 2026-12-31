@@ -83,7 +83,9 @@ class WindowTest(unittest.TestCase):
     def setUpClass(cls):
         cls.qt = QApplication.instance() or QApplication([])
 
-    def open(self, binding=KEY, first_run=False, overlay=False, position=None, **changes):
+    def open(
+        self, binding=KEY, first_run=False, overlay=False, position=None, **changes
+    ):
         self.config = Config(binding, "en", overlay, position)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -96,7 +98,9 @@ class WindowTest(unittest.TestCase):
         self.controller = Controller(self.assistant.create)
         self.closed = []
         self.controller.closed.connect(lambda: self.closed.append(True))
-        self.window = Window(self.controller, self.config, self.save, self.log, first_run)
+        self.window = Window(
+            self.controller, self.config, self.save, self.log, first_run
+        )
         self.window.show()
         self.addCleanup(self.close)
 

@@ -5,6 +5,7 @@ non-exclusive mode on purpose: SDL, and so pygame, takes them exclusively and
 resets force feedback, which could break it in the game.
 """
 
+import contextlib
 import ctypes
 import logging
 import time
@@ -164,10 +165,8 @@ class _Controller:
         _get_device_state(self._device, ctypes.sizeof(state), ctypes.byref(state))
 
     def close(self) -> None:
-        try:
+        with contextlib.suppress(OSError):
             _unacquire(self._device)
-        except OSError:
-            pass
         _release(self._device)
 
 

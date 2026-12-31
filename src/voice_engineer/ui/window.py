@@ -536,9 +536,7 @@ def _commands_page(locale: Locale) -> QWidget:
     return page
 
 
-def _setting(
-    title: QLabel, text: QLabel | None, buttons: list[QPushButton]
-) -> QWidget:
+def _setting(title: QLabel, text: QLabel | None, buttons: list[QPushButton]) -> QWidget:
     card = _card()
     layout = QHBoxLayout(card)
     layout.setContentsMargins(20, 16, 20, 16)
