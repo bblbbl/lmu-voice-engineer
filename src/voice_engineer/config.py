@@ -10,7 +10,6 @@ from typing import Any
 from .input.bindings import Binding, binding_from_dict, binding_to_dict
 from .locales import LANGUAGES
 
-
 OVERLAY_SIZES = {"S": 48, "M": 64, "L": 96, "XL": 128}  # Pixels before scaling.
 
 # The window and the assistant save from different threads.

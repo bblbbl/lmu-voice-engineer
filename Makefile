@@ -19,3 +19,15 @@ coverage:
 	$(PYTHON) -m coverage run -m unittest discover tests
 	$(PYTHON) -m coverage combine
 	$(PYTHON) -m coverage report
+
+# Checks what CI does.
+.PHONY: lint
+lint:
+	$(PYTHON) -m ruff check
+	$(PYTHON) -m ruff format --check
+
+# Fixes what can be fixed automatically.
+.PHONY: format
+format:
+	$(PYTHON) -m ruff check --fix
+	$(PYTHON) -m ruff format

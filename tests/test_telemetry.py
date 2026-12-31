@@ -37,7 +37,7 @@ def game_memory():
     car.mFuel = 55.5
     car.mFuelCapacity = 110.0
     car.mVirtualEnergy = 0.5
-    for wheel, compound in zip(car.mWheels, (1, 1, 1, 3)):
+    for wheel, compound in zip(car.mWheels, (1, 1, 1, 3), strict=True):
         wheel.mCompoundType = compound
     return data
 

@@ -153,9 +153,7 @@ class Engineer:
 
         laps = _laps_after_stop(now, used)
         if menu.uses_energy:
-            plan = plan_energy(
-                laps, used.fuel, used.energy, menu.fuel_ratios, now.tank
-            )
+            plan = plan_energy(laps, used.fuel, used.energy, menu.fuel_ratios, now.tank)
             menu.energy = plan.percent
             menu.fuel_ratio = plan.fuel_ratio
         else:

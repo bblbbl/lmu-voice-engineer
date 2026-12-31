@@ -103,7 +103,8 @@ class Assistant:
         """Wait for a press, then use and remember that button.
 
         Returns None and keeps the old button if nothing is pressed in time or
-        `cancelled` returns true. Push-to-talk does not work while waiting. Raises InputUnavailableError.
+        `cancelled` returns true. Push-to-talk does not work while waiting.
+        Raises InputUnavailableError.
         """
         with self._lock:
             self._release_button()

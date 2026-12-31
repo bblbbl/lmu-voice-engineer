@@ -6,7 +6,11 @@ import sys
 from pathlib import Path
 
 from PIL import Image
-from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
+from PyInstaller.utils.hooks import (
+    collect_data_files,
+    collect_dynamic_libs,
+    copy_metadata,
+)
 
 sys.path.insert(0, SPECPATH)
 from collect_licenses import collect
@@ -31,6 +35,7 @@ analysis = Analysis(
     binaries=collect_dynamic_libs("vosk", search_patterns=["*.dll", "*.dyld", "*.so"]),
     datas=[
         *collect_data_files("voice_engineer"),
+        *copy_metadata("voice-engineer"),  # The version.
         # Pronunciation rules. The rest is for languages we do not have.
         *collect_data_files("piper_tts", includes=["espeak-ng-data/**"]),
     ],

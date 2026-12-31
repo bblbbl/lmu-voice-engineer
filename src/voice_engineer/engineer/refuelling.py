@@ -32,9 +32,7 @@ def time_to_flag(
     return leader_time_to_line + max(0, more_laps) * leader_lap_time
 
 
-def laps_after_stop_timed(
-    flag_in: float, time_to_line: float, lap_time: float
-) -> int:
+def laps_after_stop_timed(flag_in: float, time_to_line: float, lap_time: float) -> int:
     """Laps left after the stop in a timed race.
 
     `flag_in` comes from `time_to_flag`; the other values are for our car. Time

@@ -27,6 +27,7 @@ def get_application() -> QApplication:
     qt.setQuitOnLastWindowClosed(False)  # The assistant has to be stopped first.
     return qt
 
+
 def _set_mac_name(name: str) -> None:
     """Replace "Python" in the menu bar. Only for development: call it before Qt."""
     cf = ctypes.CDLL(

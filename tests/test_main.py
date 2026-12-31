@@ -16,6 +16,7 @@ from voice_engineer import log
 from voice_engineer.__main__ import main
 from voice_engineer.config import Config, load_config, save_config
 from voice_engineer.ui import messages
+from voice_engineer.version import VERSION
 
 
 class MainTest(unittest.TestCase):
@@ -28,9 +29,7 @@ class MainTest(unittest.TestCase):
         self.start(patch("voice_engineer.__main__.default_path", lambda: self.path))
         self.start(patch("voice_engineer.log.set_up"))
         self.run = self.start(patch("voice_engineer.ui.main.run", return_value=0))
-        self.ask = self.start(
-            patch("voice_engineer.ui.messages.ask_to_reset_settings")
-        )
+        self.ask = self.start(patch("voice_engineer.ui.messages.ask_to_reset_settings"))
         self.show = self.start(patch("voice_engineer.ui.messages.show_failure"))
 
     def start(self, patcher):
@@ -38,15 +37,19 @@ class MainTest(unittest.TestCase):
         return patcher.start()
 
     def main(self, *args):
-        with patch.object(sys, "argv", ["voice-engineer", *args]):
-            with self.assertRaises(SystemExit) as exit:
-                main()
+        with (
+            patch.object(sys, "argv", ["voice-engineer", *args]),
+            self.assertRaises(SystemExit) as exit,
+        ):
+            main()
         return exit.exception.code
 
     def test_first_start(self):
         self.assertEqual(self.main(), 0)
         config, _, folder, first_run = self.run.call_args.args
-        self.assertEqual((config, folder, first_run), (Config(), self.path.parent, True))
+        self.assertEqual(
+            (config, folder, first_run), (Config(), self.path.parent, True)
+        )
 
     def test_later_start(self):
         save_config(Config(language="en"), self.path)
@@ -123,7 +126,9 @@ class LogTest(unittest.TestCase):
             patch("threading.excepthook"),
             patch("logging.basicConfig") as configure,
         ):
-            log.set_up(Path(folder))
+            with self.assertLogs("voice_engineer.log") as logs:
+                log.set_up(Path(folder))
+            self.assertIn(VERSION, logs.output[0])
             (handler,) = configure.call_args.kwargs["handlers"]
             handler.close()
             self.assertIsInstance(handler, RotatingFileHandler)

@@ -21,7 +21,8 @@ dependencies = [
 
 [project.optional-dependencies]
 build = ["pillow", "pyinstaller>=6.16"]
-dev = ["coverage>=7.6"]
+# Ruff is pinned, because every version may format the code differently.
+dev = ["coverage>=7.6", "ruff==0.17.8"]
 
 [project.scripts]
 voice-engineer = "voice_engineer.__main__:main"
@@ -29,6 +30,23 @@ voice-engineer = "voice_engineer.__main__:main"
 [tool.setuptools.package-data]
 "voice_engineer.locales" = ["*.toml"]
 "voice_engineer.ui" = ["*.png"]
+
+[tool.ruff]
+extend-exclude = ["src/voice_engineer/game/lmu_shared_memory"]  # Copied, not ours.
+
+[tool.ruff.lint]
+select = [
+    "E",  # Style.
+    "W",
+    "F",  # Mistakes, such as unused names.
+    "I",  # Order of imports.
+    "UP",  # Outdated syntax.
+    "B",  # Likely bugs.
+    "C4",  # Simplifications.
+    "PIE",
+    "SIM",
+    "PTH",  # pathlib instead of os.path.
+]
 
 [tool.coverage.run]
 branch = true

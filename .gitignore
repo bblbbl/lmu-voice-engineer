@@ -7,3 +7,4 @@ build/
 dist/
 models/
 TODO.md
+.ruff_cache

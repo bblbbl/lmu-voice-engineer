@@ -22,6 +22,7 @@ from voice_engineer.status import Problem, State, Status
 from voice_engineer.ui.controller import Controller
 from voice_engineer.ui.icons import APP_ICON_SIZES, app_icon, paint_state
 from voice_engineer.ui.window import Window
+from voice_engineer.version import VERSION
 
 KEY = KeyboardBinding("f13")
 BUTTON = ControllerBinding("0006346e-0000-0000-0000-504944564944", 40, "Wheel")
@@ -82,7 +83,9 @@ class WindowTest(unittest.TestCase):
     def setUpClass(cls):
         cls.qt = QApplication.instance() or QApplication([])
 
-    def open(self, binding=KEY, first_run=False, overlay=False, position=None, **changes):
+    def open(
+        self, binding=KEY, first_run=False, overlay=False, position=None, **changes
+    ):
         self.config = Config(binding, "en", overlay, position)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -95,7 +98,9 @@ class WindowTest(unittest.TestCase):
         self.controller = Controller(self.assistant.create)
         self.closed = []
         self.controller.closed.connect(lambda: self.closed.append(True))
-        self.window = Window(self.controller, self.config, self.save, self.log, first_run)
+        self.window = Window(
+            self.controller, self.config, self.save, self.log, first_run
+        )
         self.window.show()
         self.addCleanup(self.close)
 
@@ -304,6 +309,11 @@ class WindowTest(unittest.TestCase):
         self.show_status(State.LISTENING)
         self.wait_for_title("Listening")
         self.assertNotEqual(self.window.overlay.grab().toImage(), before)
+
+    def test_version(self):
+        self.open()
+        self.assertEqual(self.window.version.text(), VERSION)
+        self.assertRegex(VERSION, r"^\d+\.\d+")
 
     def test_log(self):
         self.open()

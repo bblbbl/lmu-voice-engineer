@@ -71,7 +71,7 @@ class EnergyPlanTest(unittest.TestCase):
 
     def test_plan_is_sufficient_and_not_excessive(self):
         for ratios in (RATIOS, CAPPED):
-            for laps in range(0, 60):
+            for laps in range(60):
                 for fuel, energy in ((2.6, 3.0), (3.3, 2.9), (1.7, 3.1), (5.2, 7.7)):
                     plan = plan_energy(laps, fuel, energy, ratios, 200)
                     if plan.percent < 100:
@@ -92,12 +92,12 @@ class EnergyPlanTest(unittest.TestCase):
 
 class FuelPlanTest(unittest.TestCase):
     def test_rounds_up_to_an_option(self):
-        plan = plan_fuel(10, 2.5, range(0, 76))
+        plan = plan_fuel(10, 2.5, range(76))
         self.assertEqual(plan.litres, 28)
         self.assertAlmostEqual(plan.range_laps, 11.2)
 
     def test_finish_out_of_reach(self):
-        plan = plan_fuel(40, 2.5, range(0, 76))
+        plan = plan_fuel(40, 2.5, range(76))
         self.assertEqual((plan.litres, plan.range_laps), (75, 30))
 
 

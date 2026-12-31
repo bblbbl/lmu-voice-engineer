@@ -10,6 +10,19 @@ permissions:
   contents: read
 
 jobs:
+  style:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      # Only Ruff, in the version from pyproject.toml.
+      - run: pip install "$(grep -o 'ruff==[0-9.]*' pyproject.toml)"
+      - run: ruff check --output-format=github
+      - run: ruff format --diff
+
   windows:
     runs-on: windows-latest
     timeout-minutes: 15

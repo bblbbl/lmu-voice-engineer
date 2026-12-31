@@ -38,9 +38,7 @@ class ConsumptionTrackerTest(unittest.TestCase):
                 fuel=self.now.fuel - fuel / STEPS,
                 energy=self.now.energy - energy / STEPS,
             )
-        self.step(
-            completed_laps=self.now.completed_laps + 1, lap_start=self.now.time
-        )
+        self.step(completed_laps=self.now.completed_laps + 1, lap_start=self.now.time)
 
     def assert_average(self, laps, fuel, energy, lap_time):
         average = self.tracker.average()

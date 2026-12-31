@@ -26,6 +26,7 @@ from ..input.devices import InputUnavailableError
 from ..locales import LANGUAGES, Locale, load_locale
 from ..speech.audio import UNKNOWN_WORD, SpeechError
 from ..status import Problem, State, Status
+from ..version import VERSION
 from .controller import Controller, Task
 from .icons import StateIcon
 from .log_window import LogWindow
@@ -181,7 +182,13 @@ class Window(QWidget):
         layout.addWidget(self._tabs, 1)
         self.log_button = QPushButton()
         self.log_button.clicked.connect(self._show_log)
-        layout.addWidget(self.log_button, 0, Qt.AlignmentFlag.AlignLeft)
+        self.version = _label("muted")
+        self.version.setText(VERSION)
+        footer = QHBoxLayout()
+        footer.addWidget(self.log_button)
+        footer.addStretch()
+        footer.addWidget(self.version)
+        layout.addLayout(footer)
         return page
 
     def _create_status(self) -> QWidget:
@@ -529,9 +536,7 @@ def _commands_page(locale: Locale) -> QWidget:
     return page
 
 
-def _setting(
-    title: QLabel, text: QLabel | None, buttons: list[QPushButton]
-) -> QWidget:
+def _setting(title: QLabel, text: QLabel | None, buttons: list[QPushButton]) -> QWidget:
     card = _card()
     layout = QHBoxLayout(card)
     layout.setContentsMargins(20, 16, 20, 16)

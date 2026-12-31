@@ -1,10 +1,13 @@
 """The log file. Without a console it is the only place to look for errors."""
 
 import logging
+import platform
 import sys
 import threading
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+
+from .version import VERSION
 
 NAME = "voice-engineer.log"
 
@@ -30,6 +33,12 @@ def set_up(folder: Path) -> None:
     sys.excepthook = _log_exception
     threading.excepthook = lambda args: _log_exception(
         args.exc_type, args.exc_value, args.exc_traceback
+    )
+    _log.info(
+        "Version %s, Python %s, %s",
+        VERSION,
+        platform.python_version(),
+        platform.platform(),
     )
 
 
