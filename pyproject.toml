@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Push-to-talk voice assistant for Le Mans Ultimate"
 requires-python = ">=3.11"
 license = "GPL-3.0-or-later"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "src/voice_engineer/game/lmu_shared_memory/License.txt"]
 dependencies = [
     "onnxruntime>=1.20",
     "piper-tts>=1.9,<2",

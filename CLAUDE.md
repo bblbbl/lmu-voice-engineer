@@ -16,6 +16,7 @@ Status: early development. Run these inside a virtual environment:
 - Setup: `pip install -e .`
 - Models: not in git, kept in `models/`. Unpack `vosk-model-small-ru-0.22` and `vosk-model-small-en-us-0.15` from https://alphacephei.com/vosk/models there, and add the `.onnx` and `.onnx.json` files of the voices `ru_RU-denis-medium` and `en_US-joe-medium` from https://huggingface.co/rhasspy/piper-voices.
 - Run: `voice-engineer`
+- Choose the push-to-talk button (Windows only): `voice-engineer --bind`. It is saved to `%APPDATA%\voice-engineer\config.json`.
 - Test: `python -m unittest discover tests` (or `make test`, which uses `.venv` without activating it)
 
 ## Rules
@@ -24,6 +25,7 @@ Status: early development. Run these inside a virtual environment:
 - The microphone is captured **only while the push-to-talk button is held**. No always-on listening, wake words or background recording.
 - The assistant speaks only in response to a push-to-talk request. Proactive callouts are out of scope for now.
 - Push-to-talk can be bound to a keyboard key or a steering wheel / controller button, and must work while the game has focus.
+- Do not read controllers through SDL or pygame: SDL opens them exclusively and resets force feedback, which can break it in the game. `input/windows.py` uses DirectInput in non-exclusive mode, and polls instead of installing a keyboard hook.
 - Never let the assistant disturb the game: no blocking work on the input or audio threads, low CPU use, and assume the GPU is busy rendering.
 - If a command is not understood with confidence, change nothing and say so. A wrong pit stop setting can ruin a race.
 - After changing a setting, re-read it from the game and confirm the actual value aloud. Do not confirm what was merely requested.
@@ -37,7 +39,8 @@ These notes come from reading third-party open-source tools and have **not been 
 
 - LMU has a built-in shared memory interface; the mapping is named `LMU_Data`.
 - The official C++ header ships with the game in `Support\SharedMemoryInterface`. It is the source of truth for struct layouts.
-- [pyLMUSharedMemory](https://github.com/TinyPedal/pyLMUSharedMemory) (MIT) provides ctypes bindings.
+- [pyLMUSharedMemory](https://github.com/TinyPedal/pyLMUSharedMemory) (MIT) provides ctypes bindings. Its struct layouts are copied to `game/lmu_shared_memory`; do not edit them.
+- Do not open the memory with `mmap.mmap(-1, size, name)`: that creates it when the game is not running. Use `game/shared_memory.py`.
 - Copy the buffer before reading it; the game can update it mid-read.
 
 ### Pit menu (read/write): local REST API
@@ -56,6 +59,22 @@ To change a setting: GET the list, find the item by `name`, change its `currentS
 - Fuel labels may be in litres or gallons.
 
 Use only the local game API. Do not call Studio 397's online services.
+
+## First version: refuelling and tyres
+
+Commands are defined in `commands.py`. Other pit settings come later.
+
+- Refuelling values are always absolute: the state after the stop. There are no "add 10 litres" commands.
+- **Refuelling to the finish is the main feature.** Per lap, measure the fuel used (`mFuel`, litres) and the virtual energy used (`mVirtualEnergy`, a fraction) from shared memory. Then, for the laps left after the stop plus one spare lap:
+  - fuel needed = laps * fuel per lap; energy needed = laps * energy per lap, in percent;
+  - fuel ratio = litres per percent of energy = fuel per lap / energy per lap, rounded up to an available option;
+  - some races cap the ratio to force a stop (e.g. 0.76 at Indianapolis, 60 minutes). Take the highest ratio in the menu, and raise energy to fuel needed / ratio, so that enough fuel goes in;
+  - if that is over 100%, set 100% and say that it will not reach the finish and how many laps it gives.
+- Consumption is the average of the last 10 laps (at least 3), with no filtering of "clean" laps: yellow flags in LMU do not limit speed. Fuel added in the pits is not counted, and the lap time is the median, so that a stop does not make the race look shorter.
+- Cars without virtual energy (a plain `FUEL:` item in litres) are supported too: only the fuel is calculated.
+- The stop is assumed to be at the end of the current lap. A timed race ends when the leader crosses the line after the clock runs out, so the laps left depend on the leader's pace too.
+- Not verified in the game: the rule about the leader, that `FUEL:` is the total after the stop, that the menu's `FUEL RATIO:` is in litres per percent, and that its `settings` list contains only the values allowed in the race.
+- Tyres: most classes have only medium and wet; hypercars also have soft and hard. Offer what the menu contains.
 
 ## Architecture
 
