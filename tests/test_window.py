@@ -1,0 +1,252 @@
+import os
+import queue
+import threading
+import time
+import unittest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QImage, QPainter
+from PySide6.QtWidgets import QApplication
+
+from voice_engineer.config import Config
+from voice_engineer.input import InputUnavailableError
+from voice_engineer.input.bindings import ControllerBinding, KeyboardBinding
+from voice_engineer.locales import LANGUAGES, load_locale
+from voice_engineer.speech.audio import ModelError
+from voice_engineer.status import Problem, State, Status
+from voice_engineer.ui.controller import Controller
+from voice_engineer.ui.icons import paint_state
+from voice_engineer.ui.window import Window
+
+KEY = KeyboardBinding("f13")
+BUTTON = ControllerBinding("0006346e-0000-0000-0000-504944564944", 40, "Wheel")
+
+
+class FakeAssistant:
+    def __init__(self, config):
+        self.config = config
+        self.calls = queue.Queue()
+        self.error = None
+        self.download = False
+        self.may_go_on = threading.Event()
+        self.may_go_on.set()
+        self.pressed = None
+        self.running = False
+
+    def create(self, on_status, on_progress):
+        self.on_status = on_status
+        self.on_progress = on_progress
+        return self
+
+    def start(self):
+        if self.running:
+            return
+        self.calls.put("start")
+        self._load()
+        self.running = True
+
+    def stop(self):
+        self.calls.put("stop")
+
+    def set_language(self, language):
+        self.calls.put(language)
+        if self.running:
+            self._load()
+        self.config.language = language
+
+    def choose_button(self, timeout, cancelled):
+        while not cancelled():
+            if self.pressed:
+                self.config.push_to_talk = self.pressed
+                return self.pressed
+            if self.may_go_on.wait(0.005):
+                return None  # Out of time.
+        return None
+
+    def _load(self):
+        while self.download:
+            self.on_progress(50_000_000, 100_000_000)
+            time.sleep(0.005)
+        self.may_go_on.wait(2)
+        if self.error:
+            raise self.error
+
+
+class WindowTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.qt = QApplication.instance() or QApplication([])
+
+    def open(self, binding=KEY, first_run=False, **changes):
+        self.config = Config(binding, "en")
+        self.assistant = FakeAssistant(self.config)
+        for name, value in changes.items():
+            setattr(self.assistant, name, value)
+        self.controller = Controller(self.assistant.create)
+        self.closed = []
+        self.controller.closed.connect(lambda: self.closed.append(True))
+        self.window = Window(self.controller, self.config, first_run)
+        self.window.show()
+        self.addCleanup(self.close)
+
+    def close(self):
+        self.assistant.may_go_on.set()
+        self.window.close()
+        self.wait(lambda: self.closed)
+
+    def wait(self, condition):
+        deadline = time.monotonic() + 3
+        while not condition():
+            self.assertLess(time.monotonic(), deadline, "Timed out")
+            self.qt.processEvents()
+            time.sleep(0.002)
+
+    def wait_for_title(self, title):
+        self.wait(lambda: self.window.title.text() == title)
+
+    def show_status(self, *args, **kwargs):
+        self.assistant.on_status(Status(*args, **kwargs))
+
+    def test_states(self):
+        self.open()
+        for state, title in {
+            State.WAITING: "Waiting for a command",
+            State.LISTENING: "Listening",
+            State.PROCESSING: "Working on it",
+            State.SUCCESS: "Done",
+            State.FAILURE: "That didn't work",
+            State.NOT_READY: "Not ready",
+        }.items():
+            with self.subTest(state):
+                self.wait(lambda: hasattr(self.assistant, "on_status"))
+                self.show_status(state)
+                self.wait_for_title(title)
+
+    def test_shows_what_was_heard_and_replied(self):
+        self.open()
+        self.wait_for_title("Not ready")
+        self.show_status(State.FAILURE, heard="energy [unk]", reply="Say again?")
+        self.wait(lambda: self.window.reply.text() == "Say again?")
+        self.assertEqual(self.window.heard.text(), "Heard: “energy …”")
+
+    def test_problems(self):
+        self.open(binding=None)
+        self.wait_for_title("Not ready")
+        self.assertIn("Choose", self.window.detail.text())
+        self.show_status(State.NOT_READY, frozenset(Problem))
+        self.wait(lambda: "microphone" in self.window.detail.text())
+        self.assertIn("game", self.window.detail.text())
+
+    def test_first_run_asks_for_the_language(self):
+        self.open(binding=None, first_run=True)
+        self.assertTrue(self.window.welcome_buttons["ru"].isVisible())
+        self.assertTrue(self.assistant.calls.empty())
+        self.window.welcome_buttons["ru"].click()
+        self.wait_for_title("Не готов")
+        self.assertEqual(self.assistant.calls.get(timeout=2), "ru")
+        self.assertEqual(self.assistant.calls.get(timeout=2), "start")
+        self.assertFalse(self.window.welcome_buttons["ru"].isVisible())
+
+    def test_change_language(self):
+        self.open()
+        self.wait_for_title("Not ready")
+        self.window.languages["ru"].click()
+        self.wait_for_title("Не готов")
+        self.assertTrue(self.window.languages["ru"].isChecked())
+
+    def test_failed_change_of_language(self):
+        self.open()
+        self.wait_for_title("Not ready")
+        self.assistant.error = ModelError("no internet")
+        with self.assertLogs("voice_engineer.ui.controller"):
+            self.window.languages["ru"].click()
+            self.wait(self.window.error_text.isVisible)
+        self.assertEqual(self.window.error_detail.text(), "no internet")
+        self.assertTrue(self.window.languages["en"].isChecked())
+        self.assertFalse(self.window.retry.isVisible())  # Still running.
+
+    def test_retry_after_a_failed_start(self):
+        with self.assertLogs("voice_engineer.ui.controller"):
+            self.open(error=ModelError("no internet"))
+            self.wait_for_title("Not running")
+        self.assistant.error = None
+        self.window.retry.click()
+        self.wait_for_title("Not ready")
+        self.assertFalse(self.window.activity.isVisible())
+
+    def test_download(self):
+        self.open(download=True)
+        self.wait(lambda: self.window.bar.maximum() == 100_000_000)
+        self.assertEqual(self.window.bar.value(), 50_000_000)
+        self.assertIn("50 of 100 MB", self.window.activity_text.text())
+        self.assertFalse(self.window.button_change.isEnabled())
+        self.window.close()  # Cancels it.
+        self.wait(lambda: self.closed)
+
+    def test_choose_button(self):
+        self.open(binding=None)
+        self.wait_for_title("Not ready")
+        self.assistant.may_go_on.clear()
+        self.window.button_change.click()
+        self.wait(lambda: "Press" in self.window.button_text.text())
+        self.assistant.pressed = BUTTON
+        self.wait(lambda: self.window.button_text.text() == "Button 40, Wheel")
+
+    def test_cancel_choosing_a_button(self):
+        self.open()
+        self.wait_for_title("Not ready")
+        self.assistant.may_go_on.clear()
+        self.window.button_change.click()
+        self.wait(lambda: self.window.button_change.text() == "Cancel")
+        self.window.button_change.click()
+        self.wait(lambda: self.window.button_change.text() == "Change")
+        self.assertEqual(self.window.button_text.text(), "Key F13")
+
+    def test_no_button_pressed_in_time(self):
+        self.open()
+        self.wait_for_title("Not ready")
+        self.window.button_change.click()
+        self.wait(lambda: "Nothing was pressed" in self.window.button_text.text())
+
+    def test_buttons_cannot_be_read(self):
+        with self.assertLogs("voice_engineer.ui.controller"):
+            self.open(error=InputUnavailableError("none"))
+            self.wait_for_title("Not running")
+        self.assertIn("Buttons", self.window.error_text.text())
+
+    def test_close_stops_the_assistant(self):
+        self.open()
+        self.wait_for_title("Not ready")
+        self.close()
+        self.assertEqual(self.assistant.calls.get(timeout=2), "start")
+        self.assertEqual(self.assistant.calls.get(timeout=2), "stop")
+
+
+class TextsTest(unittest.TestCase):
+    def test_every_state_and_problem_has_a_text(self):
+        for language in LANGUAGES:
+            ui = load_locale(language).ui
+            for state in State:
+                self.assertIn(state.name.lower(), ui)
+            for problem in Problem:
+                self.assertIn(f"problem_{problem.name.lower()}", ui)
+
+
+class IconTest(unittest.TestCase):
+    def test_states_differ_in_shape(self):
+        shapes = set()
+        for state in State:
+            image = QImage(48, 48, QImage.Format.Format_ARGB32)
+            image.fill(0)
+            painter = QPainter(image)
+            paint_state(painter, QRectF(image.rect()), state)
+            painter.end()
+            alpha = image.convertToFormat(QImage.Format.Format_Alpha8)
+            shapes.add(bytes(alpha.constBits()))
+        self.assertEqual(len(shapes), len(State))
+
+
+if __name__ == "__main__":
+    unittest.main()

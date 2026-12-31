@@ -10,7 +10,9 @@ requires-python = ">=3.11"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE", "src/voice_engineer/game/lmu_shared_memory/License.txt"]
 dependencies = [
+    "certifi",
     "onnxruntime>=1.20",
+    "PySide6-Essentials>=6.8",
     "piper-tts>=1.9,<2",
     "sounddevice>=0.5",
     "vosk>=0.3.44",  # The latest release for macOS; Windows has 0.3.45.

@@ -1,15 +1,18 @@
 import queue
 import threading
+import time
 import unittest
+from unittest.mock import patch
 
 from voice_engineer.app import App
 from voice_engineer.commands import SetVirtualEnergy
-from voice_engineer.engineer.results import RefuelSet
+from voice_engineer.engineer.results import Failed, Failure, RefuelSet
 from voice_engineer.intents.parser import Parser
 from voice_engineer.locales import load_locale
 from voice_engineer.responses import Responder
 from voice_engineer.speech.audio import Audio, AudioDeviceError
 from voice_engineer.speech.recognizer import Recognition, Word
+from voice_engineer.status import Problem, State
 
 SECOND = bytes(32_000)
 CONFIRMATION = "Energy 80 percent, ratio 0.76, 61 litres."
@@ -29,6 +32,9 @@ class Fakes:
         self.may_finish.set()
         self.play_until_interrupted = False
         self.closed = False
+        self.poll_error = None
+        self.failure = None
+        self.play_error = None
 
     # Recorder
     def prepare(self):
@@ -54,12 +60,16 @@ class Fakes:
     # Engineer
     def poll(self):
         self.polled.set()
-        raise RuntimeError("must not stop the app")
+        if self.poll_error:
+            raise self.poll_error
+        return True
 
     def execute(self, command):
         self.executing.set()
         self.may_finish.wait(2)
         self.log.put(command)
+        if self.failure:
+            return Failed(self.failure)
         return RefuelSet(command.percent, 0.76, command.percent * 0.76)
 
     # Synthesizer and player
@@ -68,6 +78,8 @@ class Fakes:
 
     def play(self, audio, interrupted):
         self.log.put(audio)
+        if self.play_error:
+            raise self.play_error
         if self.play_until_interrupted:
             while not interrupted():
                 threading.Event().wait(0.005)
@@ -78,14 +90,17 @@ class AppTest(unittest.TestCase):
     def setUp(self):
         locale = load_locale("en")
         self.fakes = Fakes()
+        self.statuses = []
         self.app = App(
             self.fakes,
             self.fakes,
             Parser(locale),
             self.fakes,
             Responder(locale),
+            Responder(locale, written=True),
             self.fakes,
             self.fakes,
+            self.statuses.append,
         )
         self.running = False
 
@@ -141,6 +156,7 @@ class AppTest(unittest.TestCase):
         self.expect("recording", SetVirtualEnergy(80), CONFIRMATION)
 
     def test_survives_unexpected_errors(self):
+        self.fakes.poll_error = RuntimeError("must not stop the app")
         self.fakes.said = RuntimeError("broken")
         self.start()
         with self.assertLogs("voice_engineer.app"):
@@ -174,6 +190,68 @@ class AppTest(unittest.TestCase):
         self.expect(SetVirtualEnergy(80))
         self.app.on_release()
         self.expect(SetVirtualEnergy(80), CONFIRMATION)
+
+    def wait_for(self, state):
+        """Returns the status with that state."""
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            for status in list(self.statuses):
+                if status.state is state:
+                    return status
+            time.sleep(0.005)
+        self.fail(f"No {state} in {self.statuses}")
+
+    def states(self):
+        return [status.state for status in self.statuses]
+
+    def test_status_of_a_successful_command(self):
+        self.start()
+        self.wait_for(State.WAITING)
+        self.talk()
+        status = self.wait_for(State.SUCCESS)
+        self.assertEqual(status.heard, "energy eighty percent")
+        self.assertEqual(status.reply, CONFIRMATION)
+        self.assertEqual(
+            self.states(),
+            [
+                State.NOT_READY,
+                State.WAITING,
+                State.LISTENING,
+                State.PROCESSING,
+                State.SUCCESS,
+            ],
+        )
+
+    def test_status_of_failures(self):
+        cases = {
+            "not understood": {"said": "energy [unk] percent"},
+            "not carried out": {"failure": Failure.NOT_AVAILABLE},
+            "unexpected error": {"said": RuntimeError("broken")},
+        }
+        self.start()
+        for name, changes in cases.items():
+            with self.subTest(name), patch.multiple(self.fakes, **changes):
+                self.statuses.clear()
+                self.talk()
+                self.wait_for(State.FAILURE)
+                self.assertNotIn(State.SUCCESS, self.states())
+
+    def test_status_is_success_even_if_the_reply_cannot_be_played(self):
+        self.fakes.play_error = AudioDeviceError("unplugged")
+        self.start()
+        self.talk()
+        self.wait_for(State.SUCCESS)
+        self.expect("recording", SetVirtualEnergy(80), CONFIRMATION)
+        self.stop()
+        self.assertNotIn(State.FAILURE, self.states())
+
+    def test_status_shows_a_broken_microphone(self):
+        self.fakes.start_error = AudioDeviceError("unplugged")
+        self.start()
+        self.talk()
+        status = self.wait_for(State.FAILURE)
+        self.assertIn(Problem.MICROPHONE, status.problems)
+        self.assertNotIn(State.LISTENING, self.states())
 
     def test_stop(self):
         self.fakes.play_until_interrupted = True

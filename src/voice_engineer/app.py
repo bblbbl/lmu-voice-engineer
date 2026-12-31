@@ -7,30 +7,23 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Protocol
 
 from .commands import Command
-from .config import Config
-from .engineer.engineer import Engineer
-from .engineer.results import Result
-from .game.client import Client
-from .game.telemetry import TelemetryReader
-from .input.push_to_talk import PushToTalk
+from .engineer.results import Failed, Result
 from .intents.parser import Parser
 from .locales import load_locale
 from .responses import Responder
 from .speech.audio import Audio, SpeechError
+from .speech.models import Progress, ensure_models, models_folder, print_progress
 from .speech.player import Player
 from .speech.recognizer import Recognition, Recognizer
 from .speech.recorder import Recorder
 from .speech.synthesizer import Synthesizer
+from .status import Status, StatusTracker
 
 POLL_SECONDS = 0.2
 MIN_RECORDING_SECONDS = 0.3  # Anything shorter is an accidental press.
-
-# In development the models are in the root of the repository.
-MODELS_PATH = Path(__file__).parents[2] / "models"
 
 _log = logging.getLogger(__name__)
 
@@ -47,7 +40,7 @@ class _Recognizer(Protocol):
 
 
 class _Engineer(Protocol):
-    def poll(self) -> None: ...
+    def poll(self) -> bool: ...
     def execute(self, command: Command) -> Result: ...
 
 
@@ -63,6 +56,14 @@ class _Player(Protocol):
 class _Request:
     press: int  # Which press of the button it belongs to.
     audio: Audio | None  # None if the microphone has failed.
+
+
+@dataclass(frozen=True)
+class _Outcome:
+    success: bool
+    heard: str | None
+    reply: str
+    written_reply: str  # The same for the window.
 
 
 class App:
@@ -83,16 +84,20 @@ class App:
         parser: Parser,
         engineer: _Engineer,
         responder: Responder,
+        writer: Responder,
         synthesizer: _Synthesizer,
         player: _Player,
+        on_status: Callable[[Status], None] = lambda status: None,
     ) -> None:
         self._recorder = recorder
         self._recognizer = recognizer
         self._parser = parser
         self._engineer = engineer
         self._responder = responder
+        self._writer = writer
         self._synthesizer = synthesizer
         self._player = player
+        self._status = StatusTracker(on_status)
 
         self._press_numbers = itertools.count(1)
         self._last_press = 0
@@ -113,6 +118,7 @@ class App:
         self._button.put(None)
 
     def start(self) -> None:
+        self._status.start()
         for thread in (self._recording, self._answering, self._polling):
             thread.start()
 
@@ -134,6 +140,7 @@ class App:
             self._recorder.prepare()
         except SpeechError as error:
             _log.warning("%s", error)
+            self._status.microphone(False)
         press = 0
         failed = False
         while (event := self._button.get()) != 0:
@@ -141,11 +148,17 @@ class App:
                 if event is not None:
                     press, failed = event, False
                     self._recorder.start()
+                    self._status.microphone(True)
+                    self._status.listening(press)
                 elif not failed:
-                    self._requests.put(_Request(press, self._recorder.stop()))
+                    audio = self._recorder.stop()
+                    self._status.processing(press)
+                    self._requests.put(_Request(press, audio))
             except Exception:
                 _log.exception("Recording failed")
                 failed = True
+                self._status.microphone(False)
+                self._status.processing(press)
                 self._requests.put(_Request(press, None))
         self._recorder.close()
 
@@ -154,20 +167,36 @@ class App:
             if self._stopping.is_set():
                 continue  # Do not start changing anything while closing.
             try:
-                reply = self._reply(request)
-                if reply is not None and not self._is_outdated(request):
-                    _log.info("Reply: %s", reply)
-                    self._player.play(
-                        self._synthesizer.synthesize(reply),
-                        lambda request=request: self._is_outdated(request),
-                    )
+                outcome = self._carry_out(request)
             except Exception:
-                _log.exception("Answering failed")
+                _log.exception("Carrying out the request failed")
+                self._status.finished(request.press, False, None, None)
+                self._status.replied(request.press)
+                continue
+            if outcome is None:
+                self._status.ignored(request.press)
+                continue
+            self._status.finished(
+                request.press, outcome.success, outcome.heard, outcome.written_reply
+            )
+            try:
+                if not self._is_outdated(request):
+                    self._say(outcome.reply, request)
+            except Exception:
+                _log.exception("Speaking failed")
+            self._status.replied(request.press)
 
-    def _reply(self, request: _Request) -> str | None:
-        """Carry out the request. Returns None if there is nothing to say."""
+    def _say(self, reply: str, request: _Request) -> None:
+        _log.info("Reply: %s", reply)
+        self._player.play(
+            self._synthesizer.synthesize(reply), lambda: self._is_outdated(request)
+        )
+
+    def _carry_out(self, request: _Request) -> _Outcome | None:
+        """Returns None if the press was accidental."""
         if request.audio is None:
-            return self._responder.microphone_failed()
+            reply = self._responder.microphone_failed()
+            return _Outcome(False, None, reply, reply)
         if request.audio.duration < MIN_RECORDING_SECONDS:
             return None
         started = time.perf_counter()
@@ -175,10 +204,17 @@ class App:
         command = self._parser.parse(text)
         _log.info("Heard: %r, command: %s", text, command)
         if command is None:
-            return self._responder.not_understood()
+            reply = self._responder.not_understood()
+            return _Outcome(False, text, reply, reply)
         result = self._engineer.execute(command)
         _log.info("Result: %s, %.2f s", result, time.perf_counter() - started)
-        return self._responder.describe(result)
+        success = not isinstance(result, Failed)
+        return _Outcome(
+            success,
+            text,
+            self._responder.describe(result),
+            self._writer.describe(result),
+        )
 
     def _is_outdated(self, request: _Request) -> bool:
         return self._stopping.is_set() or request.press != self._last_press
@@ -186,43 +222,33 @@ class App:
     def _poll(self) -> None:
         while not self._stopping.wait(POLL_SECONDS):
             try:
-                self._engineer.poll()
+                self._status.game(self._engineer.poll())
             except Exception:
                 _log.exception("Following the race failed")
+            self._status.tick()
 
 
-def run(config: Config) -> None:
-    """Run until interrupted with Ctrl+C.
+def create_app(
+    language: str,
+    engineer: _Engineer,
+    on_status: Callable[[Status], None],
+    on_progress: Progress = print_progress,
+) -> App:
+    """Load the models for a language, downloading them if necessary.
 
-    Raises SpeechError if a model is missing and InputUnavailableError if the
-    button cannot be watched.
+    Raises SpeechError if that fails.
     """
-    if config.push_to_talk is None:
-        raise ValueError("No push-to-talk button has been chosen")
-    app = create_app(config.language, Engineer(Client(), TelemetryReader()))
-    button = PushToTalk(config.push_to_talk, app.on_press, app.on_release)
-    app.start()
-    try:
-        button.start()
-        _log.info("Ready. Hold %s and speak. Ctrl+C to quit.", config.push_to_talk)
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        button.stop()
-        app.stop()
-
-
-def create_app(language: str, engineer: _Engineer) -> App:
-    """Load the models for a language. Raises SpeechError if one is missing."""
     locale = load_locale(language)
+    models = models_folder()
+    ensure_models(locale, models, on_progress)
     return App(
         Recorder(),
-        Recognizer(MODELS_PATH / locale.recognition_model, locale.vocabulary),
+        Recognizer(models / locale.recognition_model, locale.vocabulary),
         Parser(locale),
         engineer,
         Responder(locale),
-        Synthesizer(MODELS_PATH / f"{locale.voice}.onnx"),
+        Responder(locale, written=True),
+        Synthesizer(models / f"{locale.voice}.onnx"),
         Player(),
+        on_status,
     )

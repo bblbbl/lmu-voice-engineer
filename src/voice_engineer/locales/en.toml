@@ -59,6 +59,7 @@ filler = ["the", "of", "race", "virtual", "do", "side", "please", "with", "new",
 recognition_model = "vosk-model-small-en-us-0.15"
 voice = "en_US-joe-medium"
 decimal_separator = "."
+written_decimal_separator = "."
 plural_rule = "english"
 
 [units]
@@ -104,3 +105,75 @@ not_a_race = "This is not a race, I can't plan to the finish."
 not_enough_laps = "Not enough data on consumption, I need a few more laps."
 not_available = "That setting is not available for this car."
 not_confirmed = "I can't confirm the change, check the pit menu."
+
+[ui]
+settings = "Settings"
+commands = "Commands"
+language = "Language"
+language_hint = "For recognition, replies and this window"
+button = "Push-to-talk button"
+button_none = "Not chosen"
+button_keyboard = "Key {key}"
+button_controller = "Button {button}, {name}"
+button_choose = "Choose"
+button_change = "Change"
+button_press = "Press a wheel button or a key…"
+button_nothing = "Nothing was pressed, the button is unchanged."
+cancel = "Cancel"
+retry = "Try again"
+loading = "Loading recognition and voice…"
+downloading = "Downloading speech models: {received} of {total} MB"
+commands_hint = "Hold the button, say a command and release."
+heard = "Heard: “{text}”"
+starting = "Starting"
+starting_hint = "Just a moment."
+stopped = "Not running"
+stopped_hint = "The reason is shown below."
+not_ready = "Not ready"
+waiting = "Waiting for a command"
+waiting_hint = "Hold the button and speak."
+listening = "Listening"
+processing = "Working on it"
+success = "Done"
+failure = "That didn't work"
+problem_game = "The game is not running or you are not in the car."
+problem_microphone = "The microphone is not working. Connect it and press the push-to-talk button."
+problem_button = "Choose a push-to-talk button in the settings."
+error_models = "The speech models could not be loaded."
+error_input = "Buttons and keys cannot be read."
+error_file = "The settings could not be saved."
+error_unexpected = "Something went wrong. See the log for details."
+already_running = "Voice Engineer is already running."
+
+# Shown in the window. Every phrase has to be understood by the parser.
+[[examples]]
+phrase = "fuel to the finish"
+meaning = "Fuel and energy to finish, with one spare lap"
+
+[[examples]]
+phrase = "energy eighty percent"
+meaning = "The energy you will have after the stop"
+
+[[examples]]
+phrase = "fuel sixty litres"
+meaning = "The fuel you will have after the stop, for cars without virtual energy"
+
+[[examples]]
+phrase = "change all tyres"
+meaning = "New tyres of the same type"
+
+[[examples]]
+phrase = "change tyres to medium"
+meaning = "All tyres: soft, medium, hard or wet"
+
+[[examples]]
+phrase = "change left tyres"
+meaning = "Only some tyres: left, right, front or rear"
+
+[[examples]]
+phrase = "change front left"
+meaning = "A single tyre"
+
+[[examples]]
+phrase = "keep tyres"
+meaning = "Leave the tyres that are on the car"

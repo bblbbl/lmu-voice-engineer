@@ -68,16 +68,21 @@ class Engineer:
         self._tracker = ConsumptionTracker()
         self._tracker_lock = threading.Lock()
 
-    def poll(self) -> None:
-        """Follow the race to learn the consumption. Call several times a second."""
+    def poll(self) -> bool:
+        """Follow the race to learn the consumption. Call several times a second.
+
+        Returns False if the game is closed or the driver is not in a car.
+        """
         try:
             now = self._telemetry.read()
         except ClientError as error:
             _log.debug("Telemetry skipped: %s", error)
-            return
-        if now is not None:
-            with self._tracker_lock:
-                self._tracker.update(now)
+            return True  # The game is there, and the pit menu may still work.
+        if now is None:
+            return False
+        with self._tracker_lock:
+            self._tracker.update(now)
+        return True
 
     def execute(self, command: Command) -> Result:
         """Change the pit menu. Blocks while talking to the game."""

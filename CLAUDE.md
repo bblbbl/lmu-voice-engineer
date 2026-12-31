@@ -16,8 +16,8 @@ Status: early development. Run these inside a virtual environment:
 - Setup: `pip install -e .`
 - Diagnose: `voice-engineer --diagnose` saves the pit menu, how we understand it, and telemetry to `%APPDATA%\voice-engineer`, changing nothing. The log is in the same folder. Neither belongs in the repository: they contain driver names.
 - CI: GitHub Actions runs the tests on Windows for every push, including those skipped on other systems. There is no game, microphone or wheel there.
-- Models: not in git, kept in `models/`. Unpack `vosk-model-small-ru-0.22` and `vosk-model-small-en-us-0.15` from https://alphacephei.com/vosk/models there, and add the `.onnx` and `.onnx.json` files of the voices `ru_RU-denis-medium` and `en_US-joe-medium` from https://huggingface.co/rhasspy/piper-voices.
-- Run: `voice-engineer` (Windows only). `--language en` or `--language ru` switches the language and remembers it; the default is Russian.
+- Models: not in git. At the first start `speech/models.py` downloads those of the chosen language to `%LOCALAPPDATA%\voice-engineer\models` (`%PROGRAMDATA%` if the user name is not ASCII, because Vosk may fail to open such a path; not verified) and checks their SHA-256. `voice-engineer --download-models` does only that. If the repository has a `models/` folder, it is used instead; create an empty one to download there. A new model needs an entry in `DOWNLOADS`.
+- Run: `voice-engineer` opens the window; `--console` runs without it. Outside Windows the window opens too, but buttons cannot be read. `--language en` or `--language ru` switches the language and remembers it; the first start asks for it.
 - Choose the push-to-talk button (Windows only): `voice-engineer --bind`. It is saved to `%APPDATA%\voice-engineer\config.json`.
 - Test: `python -m unittest discover tests` (or `make test`, which uses `.venv` without activating it)
 
@@ -89,6 +89,7 @@ Keep these concerns separate so each can be replaced and tested alone:
 4. **Game access:** the only layer that knows about shared memory and REST.
 5. **Command handling:** validates and executes commands, produces a language-independent result.
 6. **Responses and text to speech:** result to a localized phrase to audio.
+7. **Status:** `status.py` turns events into one `State` for the interface. `assistant.py` runs everything and changes settings without a restart. The interface (`ui/`) talks only to these two.
 
 Phrases and responses live in per-language data, not in logic, so that adding a language does not require changing command handling.
 
@@ -114,4 +115,5 @@ Ask the user before settling these; record the outcome here.
 - Speech-to-text engine: Vosk, chosen provisionally, with `sounddevice` for microphone capture. Confirm it by testing recorded commands in both languages before relying on it.
 - Text-to-speech engine: Piper (`piper-tts`), decided. Voices: `ru_RU-denis-medium` and `en_US-joe-medium`; their datasets and base model are CC0. Check the `MODEL_CARD` before using another voice, many are non-commercial or of unknown license.
 - Project license: GPL-3.0-or-later, decided, because Piper requires GPL. Every dependency or reused code must be compatible with it: TinyPedal is GPL-3.0, so its code may be reused with attribution; Simulator Controller is mostly CC BY-NC-SA 4.0, so do not copy code from it.
-- User interface (console, tray or window) and packaging for end users.
+- User interface: PySide6 (Qt), decided; only `PySide6-Essentials` is needed. The main window is in `ui/`: `controller.py` runs blocking tasks on a worker thread, `window.py` only shows. Its texts and the list of commands are in the locale files, and a test parses every listed command. The overlay is not written yet; the main window will switch it on and off. It is a small icon of the current `State`, told apart by shape and not only by colour; it must let clicks through, never take the focus, and not be injected into the game.
+- Packaging for end users: a Windows installer is planned (PyInstaller and Inno Setup), not settled.

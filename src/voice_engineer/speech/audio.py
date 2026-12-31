@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 BYTES_PER_SAMPLE = 2
+UNKNOWN_WORD = "[unk]"
 
 
 class SpeechError(Exception):
