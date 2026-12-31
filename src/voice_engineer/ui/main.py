@@ -38,7 +38,7 @@ def run(
         return Assistant(config, save, on_status, on_progress)
 
     controller = Controller(create_assistant)
-    window = Window(controller, config, first_run)
+    window = Window(controller, config, save, first_run)
     qt.setQuitOnLastWindowClosed(False)
     controller.closed.connect(qt.quit)
     # In case something hangs, such as an audio driver.
