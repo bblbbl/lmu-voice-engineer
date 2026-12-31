@@ -46,6 +46,11 @@ Type: filesandordirs; Name: "{app}\_internal"
 [Files]
 Source: "..\dist\{#Name}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
+; Easier to find next to the program.
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\THIRD-PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\THIRD-PARTY-LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
+
 [Icons]
 Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#Name}.exe"
 Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Name}.exe"; Tasks: desktopicon

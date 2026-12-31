@@ -2,10 +2,14 @@
 # It contains two programs that share everything else: one with the window, and
 # one for the console, because a windowed program cannot print anything.
 
+import sys
 from pathlib import Path
 
 from PIL import Image
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
+
+sys.path.insert(0, SPECPATH)
+from collect_licenses import collect
 
 root = Path(SPECPATH).parent
 
@@ -16,6 +20,10 @@ with Image.open(root / "src/voice_engineer/ui/icon.png") as picture:
     sizes = [(size, size) for size in (16, 20, 24, 32, 48, 64, 128, 256)]
     picture.save(icon, sizes=sizes)
 
+# The installer puts it next to the program.
+licenses = root / "build" / "THIRD-PARTY-LICENSES.txt"
+licenses.write_text(collect(), "utf-8")
+
 analysis = Analysis(
     ["launcher.py"],
     pathex=[str(root / "src")],
@@ -25,11 +33,15 @@ analysis = Analysis(
         *collect_data_files("voice_engineer"),
         # Pronunciation rules. The rest is for languages we do not have.
         *collect_data_files("piper_tts", includes=["espeak-ng-data/**"]),
-        (str(root / "LICENSE"), "."),
     ],
     # Imported only by the libraries' own tools.
     excludes=["tkinter", "PIL"],
 )
+# PortAudio with ASIO, which has a license of its own, and for other processors.
+unused = ("-asio.dll", "portaudio32bit.dll", "portaudioarm64.dll")
+analysis.binaries = [b for b in analysis.binaries if not b[0].endswith(unused)]
+analysis.datas = [d for d in analysis.datas if not d[0].endswith(unused)]
+
 pyz = PYZ(analysis.pure)
 
 
