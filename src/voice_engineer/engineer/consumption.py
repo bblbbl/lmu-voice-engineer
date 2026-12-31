@@ -1,5 +1,6 @@
 """Fuel and energy used per lap, measured from telemetry."""
 
+import logging
 from collections import deque
 from dataclasses import dataclass
 from statistics import fmean, median
@@ -8,6 +9,8 @@ from ..game.telemetry import Telemetry
 
 AVERAGE_LAPS = 10
 MIN_LAPS = 3
+
+_log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -60,12 +63,18 @@ class ConsumptionTracker:
         if now.completed_laps == before.completed_laps:
             return
         if self._start and now.completed_laps == self._start.completed_laps + 1:
-            self._laps.append(
-                _Lap(
-                    fuel=self._start.fuel + self._added_fuel - now.fuel,
-                    energy=self._start.energy + self._added_energy - now.energy,
-                    time=now.lap_start - self._start.lap_start,
-                )
+            lap = _Lap(
+                fuel=self._start.fuel + self._added_fuel - now.fuel,
+                energy=self._start.energy + self._added_energy - now.energy,
+                time=now.lap_start - self._start.lap_start,
+            )
+            self._laps.append(lap)
+            _log.info(
+                "Lap %d: %.2f l, %.2f%%, %.1f s",
+                now.completed_laps,
+                lap.fuel,
+                lap.energy,
+                lap.time,
             )
         self._start = now
         self._added_fuel = 0.0

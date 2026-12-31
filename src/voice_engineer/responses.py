@@ -49,7 +49,7 @@ class Responder:
             case RefuelSet():
                 return self._refuel(result)
             case RefuelToFinishSet():
-                return f"{self._refuel(result.refuel)} {self._finish(result)}"
+                return self._finish(result)
 
     def _refuel(self, refuel: RefuelSet) -> str:
         litres = self._count("litres", round(refuel.litres))
@@ -63,6 +63,11 @@ class Responder:
         )
 
     def _finish(self, result: RefuelToFinishSet) -> str:
+        # Kept short for the race: the fuel ratio is left out, because the
+        # litres already follow from it.
+        amount = self._count("litres", round(result.refuel.litres))
+        if result.refuel.energy is not None:
+            amount = f"{self._count('percent', result.refuel.energy)}, {amount}"
         # The tolerance hides rounding errors in the range.
         spare = result.range_laps - result.laps + 1e-6
         if spare < 0:
@@ -72,7 +77,8 @@ class Responder:
         else:
             key = "finish"
         return self._locale.responses[key].format(
-            laps=self._count("laps", result.laps),
+            amount=amount,
+            laps=result.laps,
             range=self._count("laps", math.floor(result.range_laps + 1e-6)),
         )
 

@@ -32,19 +32,19 @@ class ResponderTest(unittest.TestCase):
 
     def test_finish(self):
         self.check(
-            RefuelToFinishSet(RefuelSet(None, None, 68.0), 21, 22.0),
-            "Топливо 68 литров. До финиша 21 круг, хватает с запасом.",
-            "Fuel 68 litres. 21 laps to the finish, with fuel to spare.",
+            RefuelToFinishSet(ENERGY, 25, 26.0),
+            "89 процентов, 68 литров, до финиша хватает.",
+            "89 percent, 68 litres, enough to finish.",
         )
         self.check(
             RefuelToFinishSet(RefuelSet(None, None, 61.0), 22, 22.5),
-            "Топливо 61 литр. До финиша 22 круга, хватает без запаса.",
-            "Fuel 61 litres. 22 laps to the finish, with nothing to spare.",
+            "61 литр, до финиша впритык.",
+            "61 litres, just enough to finish.",
         )
         self.check(
-            RefuelToFinishSet(RefuelSet(None, None, 75.0), 35, 29.9),
-            "Топливо 75 литров. До финиша не хватит: нужно 35 кругов, а топлива на 29 кругов.",
-            "Fuel 75 litres. Not enough to finish: 35 laps to go, fuel for 29 laps.",
+            RefuelToFinishSet(RefuelSet(100, 0.76, 76.0), 35, 29.9),
+            "100 процентов, 76 литров, хватит только на 29 кругов из 35.",
+            "100 percent, 76 litres, only enough for 29 laps of 35.",
         )
 
     def test_tyres(self):

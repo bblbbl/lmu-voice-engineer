@@ -93,6 +93,11 @@ class PitMenu:
                 raise GameResponseError(f"{name} is set to an unknown compound")
         return tyres
 
+    @property
+    def tyre_options(self) -> dict[Wheel, list[Compound | None]]:
+        """The settings of each wheel: None is no change or an unknown compound."""
+        return {wheel: self._compounds(name) for wheel, name in _TYRES.items()}
+
     def set_tyres(self, tyres: dict[Wheel, Compound | None]) -> None:
         """Set the given wheels and leave the others as they are."""
         for wheel, compound in tyres.items():

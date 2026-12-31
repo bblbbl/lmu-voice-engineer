@@ -178,8 +178,10 @@ class Engineer:
                 time.sleep(CONFIRM_DELAY_SECONDS)
             try:
                 actual = PitMenu(self._client.get_pit_menu())
-                if relevant(actual) == wanted:
+                shown = relevant(actual)
+                if shown == wanted:
                     return actual
+                _log.info("The pit menu shows %s instead of %s", shown, wanted)
             except ClientError as error:
                 _log.warning("Reading the pit menu back failed: %s", error)
                 break
