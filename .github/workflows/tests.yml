@@ -48,6 +48,6 @@ jobs:
           coverage combine
           coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
       - name: Check that coverage has not dropped
-        run: coverage report --fail-under=85
+        run: coverage report --fail-under=90
       # The game is not running, so this only checks that it copes with that.
       - run: voice-engineer --diagnose
