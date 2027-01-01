@@ -40,7 +40,7 @@ ruff format
 python -m unittest discover tests
 ```
 
-With `make` it is `make format` and `make test`. CI runs the same on Windows, checks that enough of the code is covered by tests, and builds the installer if the program has changed.
+With `make` it is `make format` and `make test`. CI runs the same on Windows, checks that enough of the code is covered by tests, lists the changed lines that are not, and builds the installer if the program has changed.
 
 - Open it against the `release/...` branch of the next version. If there is none, use `main`.
 - Keep a pull request to one subject, and say **what you have tested and where**: only with the tests, on Windows, or in the game. "Not tested in the game" is fine, but it has to be said.

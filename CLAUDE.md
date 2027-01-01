@@ -25,7 +25,7 @@ Status: early development. Run these inside a virtual environment:
 - Choose the push-to-talk button (Windows only): `voice-engineer --bind`. It is saved to `%APPDATA%\voice-engineer\config.json`.
 - Test: `python -m unittest discover tests` (or `make test`, which uses `.venv` without activating it)
 - Style: Ruff checks and formats the code; its version is pinned in `pyproject.toml`. Run `make format` before committing, `make lint` only checks. CI fails if anything is left.
-- Coverage: `pip install -e ".[dev]"`, then `make coverage`. CI fails below 90%, measured on Windows; elsewhere the Windows-only code is not covered and the number is lower.
+- Coverage: `pip install -e ".[dev]"`, then `make coverage`. CI fails below 90%, measured on Windows; elsewhere the Windows-only code is not covered and the number is lower. In a pull request, the summary of the run also lists the changed lines that are not covered; this does not fail it.
 
 ## Rules
 
