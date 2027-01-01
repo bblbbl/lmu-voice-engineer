@@ -159,6 +159,9 @@ class ConfigTest(unittest.TestCase):
             overlay=True,
             overlay_position=(-1920, 40),
             overlay_size=96,
+            check_updates=False,
+            updates_checked=1_800_000_000,
+            newest_version="0.2.0",
         )
         save_config(config, self.path)
         self.assertEqual(load_config(self.path), config)
@@ -181,6 +184,9 @@ class ConfigTest(unittest.TestCase):
             '{"push_to_talk": {}}',
             '{"microphone": 1}',
             '{"speaker": []}',
+            '{"check_updates": 1}',
+            '{"updates_checked": true}',
+            '{"newest_version": 2}',
             '{"overlay": 1}',
             '{"overlay_size": 5}',
             '{"overlay_size": []}',

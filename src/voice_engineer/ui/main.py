@@ -11,6 +11,7 @@ from ..log import NAME as LOG_NAME
 from .application import get_application
 from .controller import Controller
 from .messages import show_already_running
+from .update_checker import UpdateChecker
 from .window import Window
 
 CLOSE_TIMEOUT_MS = 10_000
@@ -35,7 +36,9 @@ def run(
         return Assistant(config, save, on_status, on_progress)
 
     controller = Controller(create_assistant)
-    window = Window(controller, config, save, folder / LOG_NAME, first_run)
+    window = Window(
+        controller, UpdateChecker(), config, save, folder / LOG_NAME, first_run
+    )
     controller.closed.connect(qt.quit)
     # In case something hangs, such as an audio driver.
     qt.lastWindowClosed.connect(lambda: QTimer.singleShot(CLOSE_TIMEOUT_MS, qt.quit))

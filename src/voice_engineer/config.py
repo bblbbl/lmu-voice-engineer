@@ -29,6 +29,9 @@ class Config:
     overlay: bool = False
     overlay_position: tuple[int, int] | None = None  # None until it is moved.
     overlay_size: int = OVERLAY_SIZES["M"]
+    check_updates: bool = True
+    updates_checked: int | None = None  # When, in seconds since 1970.
+    newest_version: str | None = None  # What was found then.
 
 
 def default_path() -> Path:
@@ -52,6 +55,15 @@ def load_config(path: Path) -> Config:
         size = data.get("overlay_size", Config.overlay_size)
         if size not in OVERLAY_SIZES.values():
             raise ValueError(f"Invalid overlay size: {size!r}")
+        check_updates = data.get("check_updates", Config.check_updates)
+        if not isinstance(check_updates, bool):
+            raise ValueError(f"Invalid check_updates: {check_updates!r}")
+        checked = data.get("updates_checked")
+        if checked is not None and type(checked) is not int:
+            raise ValueError(f"Invalid updates_checked: {checked!r}")
+        newest = data.get("newest_version")
+        if newest is not None and not isinstance(newest, str):
+            raise ValueError(f"Invalid newest_version: {newest!r}")
         return Config(
             None if binding is None else binding_from_dict(binding),
             language,
@@ -60,6 +72,9 @@ def load_config(path: Path) -> Config:
             overlay,
             _position(data.get("overlay_position")),
             size,
+            check_updates,
+            checked,
+            newest,
         )
     except FileNotFoundError:
         return Config()
@@ -96,6 +111,9 @@ def save_config(config: Config, path: Path) -> None:
             "overlay": config.overlay,
             "overlay_position": config.overlay_position,
             "overlay_size": config.overlay_size,
+            "check_updates": config.check_updates,
+            "updates_checked": config.updates_checked,
+            "newest_version": config.newest_version,
         }
         path.parent.mkdir(parents=True, exist_ok=True)
         # Replace the file in one step, so that a crash cannot leave half of it.

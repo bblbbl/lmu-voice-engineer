@@ -5,6 +5,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -22,6 +23,7 @@ from voice_engineer.speech.devices import AudioDevice, AudioDevices
 from voice_engineer.status import Problem, State, Status
 from voice_engineer.ui.controller import Controller
 from voice_engineer.ui.icons import APP_ICON_SIZES, app_icon, paint_state
+from voice_engineer.ui.update_checker import UpdateChecker
 from voice_engineer.ui.window import Window
 from voice_engineer.version import VERSION
 
@@ -98,10 +100,22 @@ class WindowTest(unittest.TestCase):
     def setUpClass(cls):
         cls.qt = QApplication.instance() or QApplication([])
 
+    def setUp(self):
+        self.newest = None
+        self.version_requests = 0
+        # Most tests do not look for updates.
+        self.updates = {"check_updates": False}
+
     def open(
         self, binding=KEY, first_run=False, overlay=False, position=None, **changes
     ):
-        self.config = Config(binding, "en", overlay=overlay, overlay_position=position)
+        self.config = Config(
+            binding,
+            "en",
+            overlay=overlay,
+            overlay_position=position,
+            **self.updates,
+        )
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.log = Path(folder.name) / "voice-engineer.log"
@@ -114,10 +128,21 @@ class WindowTest(unittest.TestCase):
         self.closed = []
         self.controller.closed.connect(lambda: self.closed.append(True))
         self.window = Window(
-            self.controller, self.config, self.save, self.log, first_run
+            self.controller,
+            UpdateChecker(self.find_version),
+            self.config,
+            self.save,
+            self.log,
+            first_run,
         )
         self.window.show()
         self.addCleanup(self.close)
+
+    def find_version(self):
+        self.version_requests += 1
+        if isinstance(self.newest, Exception):
+            raise self.newest
+        return self.newest
 
     def save(self, config):
         if self.save_error:
@@ -391,6 +416,65 @@ class WindowTest(unittest.TestCase):
         self.show_status(State.LISTENING)
         self.wait_for_title("Listening")
         self.assertNotEqual(self.window.overlay.grab().toImage(), before)
+
+    def test_new_version(self):
+        self.updates = {}
+        self.newest = "99.0.0"
+        self.open()
+        self.wait(self.window.update_card.isVisible)
+        self.assertEqual(self.config.newest_version, "99.0.0")
+        self.assertLess(abs(self.config.updates_checked - time.time()), 60)
+        with patch("voice_engineer.ui.window.QDesktopServices.openUrl") as open_url:
+            self.window.update_open.click()
+        self.assertEqual(
+            open_url.call_args.args[0].toString(),
+            "https://github.com/bblbbl/lmu-voice-engineer/releases/tag/v99.0.0",
+        )
+        self.window.updates_switch.click()
+        self.assertFalse(self.window.update_card.isVisible())
+        self.assertFalse(self.config.check_updates)
+
+    def test_this_is_the_newest_version(self):
+        self.updates = {}
+        self.newest = VERSION
+        self.open()
+        self.wait(lambda: self.config.updates_checked)
+        self.assertFalse(self.window.update_card.isVisible())
+
+    def test_new_version_is_remembered_and_not_asked_for_again(self):
+        self.updates = {
+            "updates_checked": int(time.time()) - 60,
+            "newest_version": "99.0.0",
+        }
+        self.open()
+        self.assertTrue(self.window.update_card.isVisible())
+        self.wait_for_title("Not ready")
+        self.assertEqual(self.version_requests, 0)
+
+    def test_updates_are_not_looked_for_if_turned_off(self):
+        self.open()
+        self.wait_for_title("Not ready")
+        self.assertEqual(self.version_requests, 0)
+        self.newest = "99.0.0"
+        self.window.updates_switch.click()
+        self.wait(self.window.update_card.isVisible)
+
+    def test_updates_are_not_looked_for_in_the_first_run(self):
+        self.updates = {}
+        self.open(binding=None, first_run=True)
+        self.window.welcome_buttons["en"].click()
+        self.wait_for_title("Not ready")
+        self.assertEqual(self.version_requests, 0)
+
+    def test_no_internet(self):
+        self.updates = {}
+        self.newest = OSError("no internet")
+        with self.assertLogs("voice_engineer.ui.update_checker"):
+            self.open()
+            self.wait(lambda: not self.window._updates._thread.is_alive())
+        self.wait_for_title("Not ready")
+        self.assertFalse(self.window.activity.isVisible())
+        self.assertIsNone(self.config.updates_checked)  # Tries at the next start.
 
     def test_version(self):
         self.open()
