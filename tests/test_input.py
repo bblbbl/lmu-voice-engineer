@@ -153,7 +153,13 @@ class ConfigTest(unittest.TestCase):
                 self.assertEqual(str(loaded.push_to_talk), str(binding))
 
     def test_overlay(self):
-        config = Config(overlay=True, overlay_position=(-1920, 40), overlay_size=96)
+        config = Config(
+            microphone="Микрофон (USB)",
+            speaker="Headset",
+            overlay=True,
+            overlay_position=(-1920, 40),
+            overlay_size=96,
+        )
         save_config(config, self.path)
         self.assertEqual(load_config(self.path), config)
 
@@ -173,6 +179,8 @@ class ConfigTest(unittest.TestCase):
             '{"push_to_talk": 1}',
             '{"language": "de"}',
             '{"push_to_talk": {}}',
+            '{"microphone": 1}',
+            '{"speaker": []}',
             '{"overlay": 1}',
             '{"overlay_size": 5}',
             '{"overlay_size": []}',

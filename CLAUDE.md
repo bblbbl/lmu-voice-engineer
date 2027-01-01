@@ -101,6 +101,13 @@ Keep these concerns separate so each can be replaced and tested alone:
 
 Phrases and responses live in per-language data, not in logic, so that adding a language does not require changing command handling.
 
+### Audio devices
+
+- PortAudio lists devices once, when it is initialized. `speech/devices.py` initializes it again to find new ones, which breaks open streams: `App` closes the microphone and waits for a reply in progress first.
+- On Windows only the MME interface is used, because it converts any sample rate. It cuts names to 31 characters, and the cut name is what the settings keep.
+- A chosen microphone that is not connected is reported, and never replaced by another one. Without the chosen output the reply is played on the default device.
+- Not verified on Windows with real devices.
+
 ### Recognition findings
 
 Measured with macOS voices and the small Vosk models, not with a real microphone:

@@ -2,6 +2,7 @@ import queue
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 from voice_engineer.assistant import Assistant
 from voice_engineer.config import Config
@@ -49,6 +50,9 @@ class FakeApp:
     def stop(self):
         self.events.put(("stop", self.language))
 
+    def set_audio(self, microphone, speaker):
+        self.events.put(("audio", microphone, speaker))
+
     def on_press(self):
         self.events.put(("press", self.language))
 
@@ -74,7 +78,7 @@ class AssistantTest(unittest.TestCase):
         )
         self.addCleanup(self.assistant.stop)
 
-    def create_app(self, language, engineer, on_status, on_progress):
+    def create_app(self, config, language, engineer, on_status, on_progress):
         if self.load_error:
             raise self.load_error
         self.engineers.append(engineer)
@@ -117,6 +121,24 @@ class AssistantTest(unittest.TestCase):
         self.press(OLD, "ru")
         self.assertEqual(self.config.language, "ru")
         self.assertEqual(self.saved, [])
+
+    def test_change_audio_devices(self):
+        self.assistant.start()
+        self.assistant.set_audio("Mic", None)
+        self.expect(("start", "ru"), ("audio", "Mic", None))
+        self.assertEqual((self.config.microphone, self.config.speaker), ("Mic", None))
+        self.assertEqual(len(self.saved), 1)
+        self.assistant.set_audio("Mic", None)  # Only looks for new devices.
+        self.expect(("audio", "Mic", None))
+        self.assertEqual(len(self.saved), 1)
+        self.press(OLD, "ru")
+
+    def test_audio_devices_can_be_chosen_before_the_start(self):
+        with patch("voice_engineer.assistant.refresh") as refresh:
+            self.assistant.set_audio(None, "Headset")
+        refresh.assert_called_once_with()
+        self.assertEqual(self.config.speaker, "Headset")
+        self.assertTrue(self.events.empty())
 
     def test_choose_button(self):
         self.assistant.start()

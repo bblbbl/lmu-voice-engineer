@@ -37,6 +37,7 @@ You need 64-bit Windows and a microphone.
 2. Windows may warn you about an unknown publisher, because the program is not signed. Choose **More info**, then **Run anyway**.
 3. Start the program and choose a language. It downloads the speech models, about 110 MB, once for each language.
 4. Choose a push-to-talk button: any key or any button of a wheel, button box or gamepad.
+5. If you have several microphones or headphones, choose them in the settings. Otherwise the default ones of Windows are used.
 
 Then get in the car, hold the button, say a command and release.
 
@@ -56,6 +57,7 @@ A small icon over the game shows what the program is doing. Turn it on in the se
 ## If something goes wrong
 
 - **"Not ready"**: the window says why. Usually the game is not running or you are not in the car.
+- **The microphone or the voice does not work**: check the devices in the settings. If you have connected a device after starting the program, press **Update** there.
 - **The overlay is not visible**: switch the game to a borderless window.
 - **Anything else**: press **Log** in the program and [open an issue](https://github.com/bblbbl/lmu-voice-engineer/issues). If a setting is changed wrongly, also attach a report about the pit menu. Make it while you are in the car; it changes nothing in the game:
 

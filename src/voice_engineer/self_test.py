@@ -13,6 +13,7 @@ from .input import InputUnavailableError, open_devices
 from .intents.parser import Parser
 from .locales import load_locale
 from .speech.audio import Audio
+from .speech.devices import refresh
 from .speech.models import ensure_models, models_folder
 from .speech.recognizer import Recognizer
 from .speech.recorder import SAMPLE_RATE
@@ -29,6 +30,7 @@ class SelfTestError(Exception):
 def run(language: str) -> None:
     """Raises SelfTestError or whatever the broken part raises."""
     _check_window()
+    refresh()
     _log.info("Audio devices: %s", len(sd.query_devices()))
     try:
         open_devices().close()

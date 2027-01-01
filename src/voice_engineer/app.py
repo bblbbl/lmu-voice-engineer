@@ -10,11 +10,13 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from .commands import Command
+from .config import Config
 from .engineer.results import Failed, Result
 from .intents.parser import Parser
 from .locales import load_locale
 from .responses import Responder
 from .speech.audio import Audio, SpeechError
+from .speech.devices import refresh as refresh_devices
 from .speech.models import Progress, ensure_models, models_folder, print_progress
 from .speech.player import Player
 from .speech.recognizer import Recognition, Recognizer
@@ -29,6 +31,7 @@ _log = logging.getLogger(__name__)
 
 
 class _Recorder(Protocol):
+    def set_device(self, device: str | None) -> None: ...
     def prepare(self) -> None: ...
     def start(self) -> None: ...
     def stop(self) -> Audio: ...
@@ -49,6 +52,7 @@ class _Synthesizer(Protocol):
 
 
 class _Player(Protocol):
+    def set_device(self, device: str | None) -> None: ...
     def play(self, audio: Audio, interrupted: Callable[[], bool]) -> None: ...
 
 
@@ -56,6 +60,13 @@ class _Player(Protocol):
 class _Request:
     press: int  # Which press of the button it belongs to.
     audio: Audio | None  # None if the microphone has failed.
+
+
+@dataclass(frozen=True)
+class _AudioChange:
+    microphone: str | None
+    speaker: str | None
+    done: threading.Event
 
 
 @dataclass(frozen=True)
@@ -88,6 +99,7 @@ class App:
         synthesizer: _Synthesizer,
         player: _Player,
         on_status: Callable[[Status], None] = lambda status: None,
+        refresh_devices: Callable[[], None] = refresh_devices,
     ) -> None:
         self._recorder = recorder
         self._recognizer = recognizer
@@ -98,12 +110,14 @@ class App:
         self._synthesizer = synthesizer
         self._player = player
         self._status = StatusTracker(on_status)
+        self._refresh_devices = refresh_devices
+        self._playing = threading.Lock()  # Devices cannot be refreshed meanwhile.
 
         self._press_numbers = itertools.count(1)
         self._last_press = 0
         self._stopping = threading.Event()
-        # The number of a press, or None for a release.
-        self._button: queue.SimpleQueue[int | None] = queue.SimpleQueue()
+        # The number of a press, None for a release, or a change between them.
+        self._button: queue.SimpleQueue[int | _AudioChange | None] = queue.SimpleQueue()
         self._requests: queue.SimpleQueue[_Request | None] = queue.SimpleQueue()
         self._recording = threading.Thread(target=self._record, name="recording")
         self._answering = threading.Thread(target=self._answer, name="answering")
@@ -116,6 +130,17 @@ class App:
 
     def on_release(self) -> None:
         self._button.put(None)
+
+    def set_audio(self, microphone: str | None, speaker: str | None) -> None:
+        """Use these devices, None for the default ones, and look for new ones.
+
+        Blocks until a reply in progress has been spoken. The app must be running
+        and the button must be released. A microphone that does not work is
+        reported in the status.
+        """
+        change = _AudioChange(microphone, speaker, threading.Event())
+        self._button.put(change)
+        change.done.wait()
 
     def start(self) -> None:
         self._status.start()
@@ -135,32 +160,64 @@ class App:
         self._polling.join()
 
     def _record(self) -> None:
-        try:
-            # Opening the microphone for the first time can take seconds.
-            self._recorder.prepare()
-        except SpeechError as error:
-            _log.warning("%s", error)
-            self._status.microphone(False)
+        # Opening the microphone for the first time can take seconds.
+        works = self._prepare_microphone()
         press = 0
-        failed = False
         while (event := self._button.get()) != 0:
+            if isinstance(event, _AudioChange):
+                works = self._change_audio(event)
+                continue
             try:
                 if event is not None:
-                    press, failed = event, False
+                    press = event
+                    if not works:
+                        self._find_devices()  # It may have been connected again.
                     self._recorder.start()
+                    works = True
                     self._status.microphone(True)
                     self._status.listening(press)
-                elif not failed:
+                elif works:
                     audio = self._recorder.stop()
                     self._status.processing(press)
                     self._requests.put(_Request(press, audio))
             except Exception:
                 _log.exception("Recording failed")
-                failed = True
+                works = False
                 self._status.microphone(False)
                 self._status.processing(press)
                 self._requests.put(_Request(press, None))
         self._recorder.close()
+
+    def _prepare_microphone(self) -> bool:
+        """Returns whether it works."""
+        try:
+            self._recorder.prepare()
+        except SpeechError as error:
+            _log.warning("%s", error)
+            self._status.microphone(False)
+            return False
+        self._status.microphone(True)
+        return True
+
+    def _change_audio(self, change: _AudioChange) -> bool:
+        """Returns whether the microphone works."""
+        try:
+            self._recorder.set_device(change.microphone)
+            with self._playing:
+                self._player.set_device(change.speaker)
+            self._find_devices()
+            return self._prepare_microphone()
+        except Exception:
+            _log.exception("Changing the audio devices failed")
+            self._status.microphone(False)
+            return False
+        finally:
+            change.done.set()
+
+    def _find_devices(self) -> None:
+        self._recorder.close()
+        with self._playing:
+            self._refresh_devices()
 
     def _answer(self) -> None:
         while (request := self._requests.get()) is not None:
@@ -188,9 +245,9 @@ class App:
 
     def _say(self, reply: str, request: _Request) -> None:
         _log.info("Reply: %s", reply)
-        self._player.play(
-            self._synthesizer.synthesize(reply), lambda: self._is_outdated(request)
-        )
+        audio = self._synthesizer.synthesize(reply)
+        with self._playing:
+            self._player.play(audio, lambda: self._is_outdated(request))
 
     def _carry_out(self, request: _Request) -> _Outcome | None:
         """Returns None if the press was accidental."""
@@ -229,6 +286,7 @@ class App:
 
 
 def create_app(
+    config: Config,
     language: str,
     engineer: _Engineer,
     on_status: Callable[[Status], None],
@@ -236,19 +294,21 @@ def create_app(
 ) -> App:
     """Load the models for a language, downloading them if necessary.
 
+    `language` may differ from the one in `config`, which is not changed.
+
     Raises SpeechError if that fails.
     """
     locale = load_locale(language)
     models = models_folder()
     ensure_models(locale, models, on_progress)
     return App(
-        Recorder(),
+        Recorder(config.microphone),
         Recognizer(models / locale.recognition_model, locale.vocabulary),
         Parser(locale),
         engineer,
         Responder(locale),
         Responder(locale, written=True),
         Synthesizer(models / f"{locale.voice}.onnx"),
-        Player(),
+        Player(config.speaker),
         on_status,
     )
