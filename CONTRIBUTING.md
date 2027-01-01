@@ -103,7 +103,7 @@ For maintainers. `main` always has the code of the last release. The next versio
    git push origin v0.2.0
    ```
 
-6. GitHub Actions compares the tag with the version, runs the tests, builds and checks the installer, and creates a **draft** release. Edit its notes, mark it as a pre-release if it has not been tested in the game, and publish it.
+6. GitHub Actions compares the tag with the version, runs the tests, builds and checks the installer, and creates a **draft** release. Edit its notes, mark it as a pre-release if it has not been tested in the game, and publish it. From then on the program tells its users about the new version, also if it is a pre-release.
 
 GitHub deletes the release branch itself after the merge.
 

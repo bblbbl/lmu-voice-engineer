@@ -51,7 +51,7 @@ A small icon over the game shows what the program is doing. Turn it on in the se
 
 - The microphone is on **only while you hold the button**.
 - Speech is recognized on your computer. Recordings are not saved or sent anywhere.
-- The internet is used only to download the speech models.
+- The internet is used only to download the speech models and to ask GitHub once a day whether there is a new version. Nothing about you is sent, but GitHub sees your IP address, as with any page. You can turn this off in the settings.
 - The log stays on your computer. It contains the text of your commands and may contain names of drivers, so look through it before you share it.
 
 ## If something goes wrong

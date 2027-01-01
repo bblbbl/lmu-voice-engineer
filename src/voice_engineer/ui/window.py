@@ -1,12 +1,14 @@
 """The main window: the state, the settings and the list of commands."""
 
 import logging
+import time
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPointF, Qt, QUrl
 from PySide6.QtGui import (
     QCloseEvent,
+    QDesktopServices,
     QPainter,
     QPaintEvent,
     QPen,
@@ -35,11 +37,13 @@ from ..locales import LANGUAGES, Locale, load_locale
 from ..speech.audio import UNKNOWN_WORD, AudioDeviceError, SpeechError
 from ..speech.devices import AudioDevice, AudioDevices
 from ..status import Problem, State, Status
+from ..updates import is_due, is_newer, release_page
 from ..version import VERSION
 from .controller import Controller, Task
 from .icons import StateIcon
 from .log_window import LogWindow
 from .overlay import Overlay
+from .update_checker import UpdateChecker
 
 _log = logging.getLogger(__name__)
 
@@ -137,11 +141,12 @@ class _DeviceList(QComboBox):
 
 
 class Window(QWidget):
-    """The window changes only the overlay in `config`, the assistant the rest."""
+    """Changes only the overlay and the updates in `config`, the assistant the rest."""
 
     def __init__(
         self,
         controller: Controller,
+        updates: UpdateChecker,
         config: Config,
         save: Callable[[Config], None],
         log: Path,
@@ -149,6 +154,7 @@ class Window(QWidget):
     ) -> None:
         super().__init__()
         self._controller = controller
+        self._updates = updates
         self._config = config
         self._save = save
         self._locale: Locale = load_locale(config.language)
@@ -188,12 +194,15 @@ class Window(QWidget):
         controller.devices_found.connect(self._on_devices_found)
         controller.button_unchanged.connect(self._on_button_unchanged)
         controller.finished.connect(self._on_finished)
+        updates.checked.connect(self._on_updates_checked)
 
         self._translate()
         self.overlay.set_shown(config.overlay)
         if not first_run:
             self._pages.setCurrentWidget(self._main)
             controller.start()
+            # Not in the first run, when it cannot have been turned off yet.
+            self._look_for_updates()
 
     def closeEvent(self, event: QCloseEvent) -> None:
         # The program quits when the controller has finished.
@@ -236,6 +245,7 @@ class Window(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
         layout.addWidget(self._create_status())
+        layout.addWidget(self._create_update())
         layout.addWidget(self._create_activity())
         self._tabs = QTabWidget()
         self._tabs.setDocumentMode(True)
@@ -272,6 +282,17 @@ class Window(QWidget):
         texts.addStretch()
         layout.addLayout(texts, 1)
         return card
+
+    def _create_update(self) -> QWidget:
+        """Tells about a new version."""
+        self._update_title = _label("heading")
+        self._update_hint = _label("muted")
+        self.update_open = QPushButton()
+        self.update_open.clicked.connect(self._open_update)
+        self.update_card = _setting(
+            self._update_title, self._update_hint, [self.update_open]
+        )
+        return self.update_card
 
     def _create_activity(self) -> QWidget:
         """What is going on behind the scenes, or what has gone wrong."""
@@ -362,6 +383,14 @@ class Window(QWidget):
             self.sizes[size] = button
         self.size_card = _setting(self._size_title, None, list(self.sizes.values()))
         layout.addWidget(self.size_card)
+
+        self._updates_title = _label("heading")
+        self._updates_hint = _label("muted")
+        self.updates_switch = QPushButton()
+        self.updates_switch.clicked.connect(self._switch_updates)
+        layout.addWidget(
+            _setting(self._updates_title, self._updates_hint, [self.updates_switch])
+        )
         layout.addStretch()
         area = _scroll_area()
         area.setWidget(page)
@@ -431,7 +460,7 @@ class Window(QWidget):
     def _switch_overlay(self) -> None:
         self._config.overlay = not self._config.overlay
         self.overlay.set_shown(self._config.overlay)
-        self._save_overlay()
+        self._save_settings()
 
     def _move_overlay(self) -> None:
         self.overlay.set_movable(not self.overlay.movable)
@@ -440,13 +469,26 @@ class Window(QWidget):
     def _resize_overlay(self, size: int) -> None:
         self._config.overlay_size = size
         self.overlay.set_size(size)
-        self._save_overlay()
+        self._save_settings()
 
     def _on_overlay_moved(self, x: int, y: int) -> None:
         self._config.overlay_position = (x, y)
-        self._save_overlay()
+        self._save_settings()
 
-    def _save_overlay(self) -> None:
+    def _switch_updates(self) -> None:
+        self._config.check_updates = not self._config.check_updates
+        self._save_settings()
+        self._look_for_updates()
+
+    def _look_for_updates(self) -> None:
+        config = self._config
+        if config.check_updates and is_due(config.updates_checked, time.time()):
+            self._updates.start()
+
+    def _open_update(self) -> None:
+        QDesktopServices.openUrl(QUrl(release_page(self._config.newest_version)))
+
+    def _save_settings(self) -> None:
         try:
             self._save(self._config)
         except OSError as error:
@@ -488,6 +530,11 @@ class Window(QWidget):
         self._locale = load_locale(self._config.language)
         self._translate()
 
+    def _on_updates_checked(self, version: str | None) -> None:
+        self._config.updates_checked = int(time.time())
+        self._config.newest_version = version
+        self._save_settings()
+
     # Showing it
 
     def _translate(self) -> None:
@@ -503,6 +550,10 @@ class Window(QWidget):
         self._language_hint.setText(ui["language_hint"])
         self._overlay_title.setText(ui["overlay"])
         self._size_title.setText(ui["overlay_size"])
+        self._updates_title.setText(ui["updates"])
+        self._updates_hint.setText(ui["updates_hint"])
+        self._update_hint.setText(ui["update_hint"].format(version=VERSION))
+        self.update_open.setText(ui["update_open"])
         self.retry.setText(ui["retry"])
         self.log_button.setText(ui["log"])
         self.log_window.translate(ui)
@@ -511,6 +562,7 @@ class Window(QWidget):
 
     def _refresh(self) -> None:
         self._show_status()
+        self._show_update()
         self._show_activity()
         self._show_settings()
 
@@ -544,6 +596,15 @@ class Window(QWidget):
         heard = (status.heard or "").replace(UNKNOWN_WORD, "…")
         _set_text(self.heard, ui["heard"].format(text=heard) if heard else "")
         _set_text(self.reply, status.reply or "")
+
+    def _show_update(self) -> None:
+        ui, newest = self._locale.ui, self._config.newest_version
+        shown = self._config.check_updates and is_newer(newest, VERSION)
+        self._update_title.setText(ui["update_found"].format(version=newest))
+        self.update_card.setVisible(shown)
+        self.updates_switch.setText(
+            ui["updates_off" if self._config.check_updates else "updates_on"]
+        )
 
     def _show_activity(self) -> None:
         ui = self._locale.ui

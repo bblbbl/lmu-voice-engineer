@@ -4,7 +4,6 @@ import hashlib
 import logging
 import os
 import shutil
-import ssl
 import sys
 import urllib.request
 import zipfile
@@ -13,9 +12,8 @@ from dataclasses import dataclass
 from http.client import HTTPException
 from pathlib import Path
 
-import certifi
-
 from ..locales import Locale
+from ..web import ssl_context
 from .audio import ModelError
 
 TIMEOUT_SECONDS = 30.0  # Without any data, not for the whole download.
@@ -161,13 +159,9 @@ def _install(
 def _fetch(url: str, file: Path, on_chunk: Callable[[int], None]) -> str:
     """Download to a file. Returns its SHA-256."""
     digest = hashlib.sha256()
-    # The system certificates may be incomplete: Windows adds them on demand,
-    # and Python on macOS may have none.
-    context = ssl.create_default_context()
-    context.load_verify_locations(certifi.where())
     with (
         urllib.request.urlopen(
-            url, timeout=TIMEOUT_SECONDS, context=context
+            url, timeout=TIMEOUT_SECONDS, context=ssl_context()
         ) as response,
         file.open("wb") as output,
     ):

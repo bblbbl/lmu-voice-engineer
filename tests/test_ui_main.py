@@ -50,7 +50,7 @@ class UiMainTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
-        self.config = Config(KeyboardBinding("f13"), "en")
+        self.config = Config(KeyboardBinding("f13"), "en", check_updates=False)
         self.start(patch("voice_engineer.ui.main.QTimer", Timer))
         self.already_running = self.start(
             patch("voice_engineer.ui.main.show_already_running")
