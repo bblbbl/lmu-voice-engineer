@@ -8,8 +8,8 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QPoint, QRectF, Qt
-from PySide6.QtGui import QImage, QPainter
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
+from PySide6.QtGui import QImage, QPainter, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -17,7 +17,8 @@ from voice_engineer.config import Config
 from voice_engineer.input import InputUnavailableError
 from voice_engineer.input.bindings import ControllerBinding, KeyboardBinding
 from voice_engineer.locales import LANGUAGES, load_locale
-from voice_engineer.speech.audio import ModelError
+from voice_engineer.speech.audio import AudioDeviceError, ModelError
+from voice_engineer.speech.devices import AudioDevice, AudioDevices
 from voice_engineer.status import Problem, State, Status
 from voice_engineer.ui.controller import Controller
 from voice_engineer.ui.icons import APP_ICON_SIZES, app_icon, paint_state
@@ -38,6 +39,10 @@ class FakeAssistant:
         self.may_go_on.set()
         self.pressed = None
         self.running = False
+        self.devices = AudioDevices(
+            (AudioDevice("Mic", "Mic"), AudioDevice("Cut na", "Cut name")),
+            (AudioDevice("Headset", "Headset"),),
+        )
 
     def create(self, on_status, on_progress):
         self.on_status = on_status
@@ -59,6 +64,16 @@ class FakeAssistant:
         if self.running:
             self._load()
         self.config.language = language
+
+    def audio_devices(self):
+        return self.devices
+
+    def set_audio(self, microphone, speaker):
+        self.calls.put((microphone, speaker))
+        if self.error:
+            raise self.error
+        self.config.microphone = microphone
+        self.config.speaker = speaker
 
     def choose_button(self, timeout, cancelled):
         while not cancelled():
@@ -86,7 +101,7 @@ class WindowTest(unittest.TestCase):
     def open(
         self, binding=KEY, first_run=False, overlay=False, position=None, **changes
     ):
-        self.config = Config(binding, "en", overlay, position)
+        self.config = Config(binding, "en", overlay=overlay, overlay_position=position)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.log = Path(folder.name) / "voice-engineer.log"
@@ -233,6 +248,73 @@ class WindowTest(unittest.TestCase):
             self.open(error=InputUnavailableError("none"))
             self.wait_for_title("Not running")
         self.assertIn("Buttons", self.window.error_text.text())
+
+    def choose(self, devices, text):
+        """As a click would."""
+        index = devices.findText(text)
+        devices.setCurrentIndex(index)
+        devices.activated.emit(index)
+
+    def texts(self, devices):
+        return [devices.itemText(index) for index in range(devices.count())]
+
+    def test_choose_audio_devices(self):
+        self.open()
+        self.wait(self.window.microphones.isEnabled)
+        self.assertEqual(
+            self.texts(self.window.microphones), ["System default", "Mic", "Cut name"]
+        )
+        self.assertEqual(self.window.microphones.currentText(), "System default")
+        self.choose(self.window.microphones, "Cut name")
+        self.wait(lambda: self.config.microphone == "Cut na")
+        self.wait(self.window.speakers.isEnabled)
+        self.assertEqual(self.window.microphones.currentText(), "Cut name")
+        self.choose(self.window.speakers, "Headset")
+        self.wait(lambda: self.config.speaker == "Headset")
+        self.assertEqual(self.config.microphone, "Cut na")
+        self.wait(self.window.microphones.isEnabled)
+        self.choose(self.window.microphones, "System default")
+        self.wait(lambda: self.config.microphone is None)
+
+    def test_update_audio_devices(self):
+        self.open()
+        self.config.speaker = "Headset"
+        self.wait(self.window.speakers.isEnabled)
+        self.assertEqual(self.window.speakers.currentText(), "Headset")
+        self.assistant.devices = AudioDevices()
+        self.window.audio_update.click()
+        self.wait(lambda: self.window.microphones.count() == 1)
+        # The choice is kept until it is connected again.
+        self.assertEqual(self.window.speakers.currentText(), "Not connected: Headset")
+        self.assertEqual(self.assistant.calls.get(timeout=2), "start")
+        self.assertEqual(self.assistant.calls.get(timeout=2), (None, "Headset"))
+
+    def test_failed_change_of_audio_devices(self):
+        self.open()
+        self.wait(self.window.microphones.isEnabled)
+        self.assistant.error = AudioDeviceError("broken")
+        with self.assertLogs("voice_engineer.ui.controller"):
+            self.choose(self.window.microphones, "Mic")
+            self.wait(self.window.error_text.isVisible)
+        self.assertIn("audio devices", self.window.error_text.text())
+        self.assertEqual(self.window.microphones.currentText(), "System default")
+
+    def test_scrolling_does_not_change_the_device(self):
+        self.open()
+        self.wait(self.window.microphones.isEnabled)
+        center = QPointF(self.window.microphones.rect().center())
+        event = QWheelEvent(
+            center,
+            self.window.microphones.mapToGlobal(center),
+            QPoint(),
+            QPoint(0, -120),
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+            Qt.ScrollPhase.NoScrollPhase,
+            False,
+        )
+        QApplication.sendEvent(self.window.microphones, event)
+        self.assertEqual(self.window.microphones.currentIndex(), 0)
 
     def test_switch_overlay(self):
         self.open()

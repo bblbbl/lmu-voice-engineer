@@ -26,6 +26,7 @@ class Fakes:
         self.pcm = SECOND
         self.log = queue.Queue()
         self.start_error = None
+        self.prepare_error = None
         self.polled = threading.Event()
         self.executing = threading.Event()
         self.may_finish = threading.Event()
@@ -37,8 +38,15 @@ class Fakes:
         self.play_error = None
 
     # Recorder
+    def set_device(self, device):
+        self.log.put(("device", device))
+
     def prepare(self):
-        pass
+        if self.prepare_error:
+            raise self.prepare_error
+
+    def refresh_devices(self):
+        self.log.put("refresh")
 
     def start(self):
         if self.start_error:
@@ -101,6 +109,7 @@ class AppTest(unittest.TestCase):
             self.fakes,
             self.fakes,
             self.statuses.append,
+            self.fakes.refresh_devices,
         )
         self.running = False
 
@@ -153,7 +162,37 @@ class AppTest(unittest.TestCase):
             self.expect("The microphone is not working.")
         self.fakes.start_error = None
         self.talk()
+        # It may have been connected again.
+        self.expect("refresh", "recording", SetVirtualEnergy(80), CONFIRMATION)
+
+    def test_change_audio_devices(self):
+        self.fakes.play_until_interrupted = True
+        self.start()
+        self.talk()
         self.expect("recording", SetVirtualEnergy(80), CONFIRMATION)
+        change = threading.Thread(target=self.app.set_audio, args=("Mic", "Headset"))
+        change.start()
+        self.expect(("device", "Mic"))
+        time.sleep(0.05)
+        self.assertTrue(change.is_alive())  # A reply is being spoken.
+        self.assertTrue(self.fakes.log.empty())
+        self.app._last_press += 1  # Silences it.
+        self.expect("silenced", ("device", "Headset"), "refresh")
+        change.join(2)
+        self.assertFalse(change.is_alive())
+        self.assertNotIn(Problem.MICROPHONE, self.statuses[-1].problems)
+
+    def test_chosen_microphone_does_not_work(self):
+        self.start()
+        self.fakes.prepare_error = AudioDeviceError("not connected")
+        with self.assertLogs("voice_engineer.app"):
+            self.app.set_audio("Mic", None)
+        self.assertIn(Problem.MICROPHONE, self.statuses[-1].problems)
+        self.expect(("device", "Mic"), ("device", None), "refresh")
+        self.talk()  # By now it has been connected.
+        self.expect("refresh", "recording", SetVirtualEnergy(80), CONFIRMATION)
+        self.stop()
+        self.assertNotIn(Problem.MICROPHONE, self.statuses[-1].problems)
 
     def test_survives_unexpected_errors(self):
         self.fakes.poll_error = RuntimeError("must not stop the app")

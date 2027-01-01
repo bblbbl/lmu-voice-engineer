@@ -10,6 +10,7 @@ from typing import Protocol
 from PySide6.QtCore import QObject, Signal
 
 from ..input.bindings import Binding
+from ..speech.devices import AudioDevices
 from ..speech.models import Progress
 from ..status import Status
 
@@ -22,6 +23,8 @@ class Assistant(Protocol):
     def start(self) -> None: ...
     def stop(self) -> None: ...
     def set_language(self, language: str) -> None: ...
+    def audio_devices(self) -> AudioDevices: ...
+    def set_audio(self, microphone: str | None, speaker: str | None) -> None: ...
     def choose_button(
         self, timeout: float, cancelled: Callable[[], bool]
     ) -> Binding | None: ...
@@ -34,6 +37,7 @@ CreateAssistant = Callable[[Callable[[Status], None], Progress], Assistant]
 class Task(Enum):
     LOADING = auto()
     CHOOSING_BUTTON = auto()
+    CHANGING_AUDIO = auto()
 
 
 class _Closing(Exception):
@@ -51,6 +55,7 @@ class Controller(QObject):
     progress = Signal(int, int)  # Bytes received and in total.
     started = Signal(object)  # Task
     failed = Signal(object)  # Exception
+    devices_found = Signal(object)  # AudioDevices
     button_unchanged = Signal()  # Nothing was pressed in time.
     finished = Signal(bool)  # Whether the assistant is running.
     closed = Signal()
@@ -75,6 +80,15 @@ class Controller(QObject):
     def set_language(self, language: str) -> None:
         self._tasks.put(
             (Task.LOADING, lambda assistant: assistant.set_language(language))
+        )
+
+    def set_audio(self, microphone: str | None, speaker: str | None) -> None:
+        """Also looks for new devices."""
+        self._tasks.put(
+            (
+                Task.CHANGING_AUDIO,
+                lambda assistant: assistant.set_audio(microphone, speaker),
+            )
         )
 
     def choose_button(self) -> None:
@@ -107,6 +121,7 @@ class Controller(QObject):
                 # failed, and the change may have helped.
                 self._assistant.start()
                 self._running = True
+                self.devices_found.emit(self._assistant.audio_devices())
             except _Closing:
                 continue
             except Exception as error:

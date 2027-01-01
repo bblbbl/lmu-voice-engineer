@@ -24,6 +24,8 @@ class ConfigError(Exception):
 class Config:
     push_to_talk: Binding | None = None  # None until the user chooses a button.
     language: str = "ru"
+    microphone: str | None = None  # None for the default device of the system.
+    speaker: str | None = None
     overlay: bool = False
     overlay_position: tuple[int, int] | None = None  # None until it is moved.
     overlay_size: int = OVERLAY_SIZES["M"]
@@ -53,6 +55,8 @@ def load_config(path: Path) -> Config:
         return Config(
             None if binding is None else binding_from_dict(binding),
             language,
+            _device(data.get("microphone")),
+            _device(data.get("speaker")),
             overlay,
             _position(data.get("overlay_position")),
             size,
@@ -61,6 +65,12 @@ def load_config(path: Path) -> Config:
         return Config()
     except (OSError, ValueError) as error:
         raise ConfigError(f"Cannot read {path}: {error}") from error
+
+
+def _device(value: Any) -> str | None:
+    if value is not None and not isinstance(value, str):
+        raise ValueError(f"Invalid audio device: {value!r}")
+    return value
 
 
 def _position(value: Any) -> tuple[int, int] | None:
@@ -81,6 +91,8 @@ def save_config(config: Config, path: Path) -> None:
         data = {
             "push_to_talk": None if binding is None else binding_to_dict(binding),
             "language": config.language,
+            "microphone": config.microphone,
+            "speaker": config.speaker,
             "overlay": config.overlay,
             "overlay_position": config.overlay_position,
             "overlay_size": config.overlay_size,

@@ -3,6 +3,7 @@
 import sounddevice as sd
 
 from .audio import BYTES_PER_SAMPLE, Audio, AudioDeviceError
+from .devices import device_index
 
 SAMPLE_RATE = 16_000
 DEFAULT_MAX_SECONDS = 15.0
@@ -18,7 +19,7 @@ class Recorder:
 
     def __init__(
         self,
-        device: int | str | None = None,
+        device: str | None = None,  # A name, None for the default microphone.
         max_seconds: float = DEFAULT_MAX_SECONDS,
     ) -> None:
         self._device = device
@@ -27,6 +28,10 @@ class Recorder:
         self._recording = False
         self._buffer = bytearray()
 
+    def set_device(self, device: str | None) -> None:
+        self.close()
+        self._device = device
+
     def prepare(self) -> None:
         """Open the device without capturing, so that `start` is faster.
 
@@ -34,16 +39,17 @@ class Recorder:
         """
         if self._stream is not None:
             return
+        device = device_index(self._device, "input")
         try:
             self._stream = sd.RawInputStream(
                 samplerate=SAMPLE_RATE,
                 channels=1,
                 dtype="int16",
-                device=self._device,
+                device=device,
                 latency="low",
                 callback=self._on_audio,
             )
-        # sounddevice raises ValueError when no device matches a given name.
+        # sounddevice raises ValueError for some unsuitable devices.
         except (sd.PortAudioError, ValueError) as error:
             raise AudioDeviceError(f"Cannot open the microphone: {error}") from error
 

@@ -4,16 +4,24 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import (
+    QCloseEvent,
+    QPainter,
+    QPaintEvent,
+    QPen,
+    QWheelEvent,
+)
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
     QProgressBar,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QStackedWidget,
     QTabWidget,
     QVBoxLayout,
@@ -24,7 +32,8 @@ from ..config import OVERLAY_SIZES, Config
 from ..input.bindings import Binding, KeyboardBinding
 from ..input.devices import InputUnavailableError
 from ..locales import LANGUAGES, Locale, load_locale
-from ..speech.audio import UNKNOWN_WORD, SpeechError
+from ..speech.audio import UNKNOWN_WORD, AudioDeviceError, SpeechError
+from ..speech.devices import AudioDevice, AudioDevices
 from ..status import Problem, State, Status
 from ..version import VERSION
 from .controller import Controller, Task
@@ -53,6 +62,18 @@ QPushButton:focus { border-color: #ffb000; }
 QPushButton:checked { background: #ffb000; border-color: #ffb000; color: #14171c; }
 QPushButton:disabled { color: #6b7480; }
 QPushButton:checked:disabled { background: #8a6a1f; color: #14171c; }
+QComboBox {
+    background: #2b313c; border: 1px solid #3a4250; border-radius: 8px;
+    padding: 7px 12px;
+}
+QComboBox:hover { background: #353d4a; }
+QComboBox:focus { border-color: #ffb000; }
+QComboBox:disabled { color: #6b7480; }
+QComboBox::drop-down { border: none; width: 28px; }
+QComboBox QAbstractItemView {
+    background: #2b313c; border: 1px solid #3a4250; outline: none;
+    selection-background-color: #ffb000; selection-color: #14171c;
+}
 QTabWidget::pane { border: none; }
 QTabBar { background: #14171c; }
 QTabBar::tab {
@@ -73,6 +94,46 @@ QScrollBar::handle:horizontal { background: #3a4250; border-radius: 4px; }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 """
+
+
+class _DeviceList(QComboBox):
+    """The default device is the first one, its data is None."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        # Long names must not widen the window.
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        super().paintEvent(event)
+        # The style sheet can only take an arrow from a file.
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pen = QPen(self.palette().text().color(), 1.6)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        x, y = self.width() - 18, self.height() / 2
+        tip = QPointF(x, y + 2)
+        painter.drawPolyline([QPointF(x - 4, y - 2), tip, QPointF(x + 4, y - 2)])
+
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        event.ignore()  # Scrolling the page must not change the device.
+
+    def show_devices(
+        self,
+        devices: tuple[AudioDevice, ...],
+        chosen: str | None,
+        ui: dict[str, str],
+    ) -> None:
+        self.clear()
+        self.addItem(ui["audio_default"], None)
+        for device in devices:
+            self.addItem(device.title, device.name)
+        if chosen is not None and self.findData(chosen) < 0:
+            self.addItem(ui["audio_missing"].format(name=chosen), chosen)
+        self.setCurrentIndex(0 if chosen is None else self.findData(chosen))
+        self.setToolTip(self.currentText())  # It may be cut.
 
 
 class Window(QWidget):
@@ -97,6 +158,7 @@ class Window(QWidget):
         self._progress: tuple[int, int] | None = None
         self._error: Exception | None = None
         self._button_unchanged = False
+        self._devices = AudioDevices()
         self.overlay = Overlay(config.overlay_position, config.overlay_size)
         self.overlay.moved.connect(self._on_overlay_moved)
 
@@ -107,7 +169,7 @@ class Window(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setStyleSheet(STYLE)
         self.setWindowTitle("LMU Voice Engineer")
-        self.resize(480, 640)
+        self.resize(480, 720)
         self.setMinimumSize(400, 480)
 
         self._pages = QStackedWidget()
@@ -123,6 +185,7 @@ class Window(QWidget):
         controller.progress.connect(self._on_progress)
         controller.started.connect(self._on_started)
         controller.failed.connect(self._on_failed)
+        controller.devices_found.connect(self._on_devices_found)
         controller.button_unchanged.connect(self._on_button_unchanged)
         controller.finished.connect(self._on_finished)
 
@@ -237,7 +300,7 @@ class Window(QWidget):
         page = QWidget()
         page.setObjectName("page")
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(0, 12, 0, 0)
+        layout.setContentsMargins(0, 12, 8, 0)
         layout.setSpacing(12)
 
         self._button_title = _label("heading")
@@ -249,6 +312,8 @@ class Window(QWidget):
         layout.addWidget(
             _setting(self._button_title, self.button_text, [self.button_change])
         )
+
+        layout.addWidget(self._create_audio())
 
         self._language_title = _label("heading")
         self._language_hint = _label("muted")
@@ -298,14 +363,38 @@ class Window(QWidget):
         self.size_card = _setting(self._size_title, None, list(self.sizes.values()))
         layout.addWidget(self.size_card)
         layout.addStretch()
-        return page
+        area = _scroll_area()
+        area.setWidget(page)
+        return area
+
+    def _create_audio(self) -> QWidget:
+        card = _card()
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(20, 16, 20, 16)
+        layout.setSpacing(8)
+        self._microphone_title = _label("heading")
+        self.microphones = _DeviceList()
+        self._speaker_title = _label("heading")
+        self.speakers = _DeviceList()
+        for title, devices in (
+            (self._microphone_title, self.microphones),
+            (self._speaker_title, self.speakers),
+        ):
+            # Only what the user does, unlike `currentIndexChanged`.
+            devices.activated.connect(self._change_audio)
+            layout.addWidget(title)
+            layout.addWidget(devices)
+        self._audio_hint = _label("muted")
+        self.audio_update = QPushButton()
+        self.audio_update.clicked.connect(self._update_audio)
+        row = QHBoxLayout()
+        row.addWidget(self._audio_hint, 1)
+        row.addWidget(self.audio_update)
+        layout.addLayout(row)
+        return card
 
     def _create_commands(self) -> QWidget:
-        self._commands = QScrollArea()
-        self._commands.setWidgetResizable(True)
-        self._commands.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-        )
+        self._commands = _scroll_area()
         return self._commands
 
     # What the user does
@@ -325,6 +414,14 @@ class Window(QWidget):
             self._controller.cancel()
         else:
             self._controller.choose_button()
+
+    def _change_audio(self) -> None:
+        chosen = self.microphones.currentData(), self.speakers.currentData()
+        if chosen != (self._config.microphone, self._config.speaker):
+            self._controller.set_audio(*chosen)
+
+    def _update_audio(self) -> None:
+        self._controller.set_audio(self._config.microphone, self._config.speaker)
 
     def _show_log(self) -> None:
         self.log_window.show()
@@ -378,6 +475,9 @@ class Window(QWidget):
     def _on_failed(self, error: Exception) -> None:
         self._error = error
 
+    def _on_devices_found(self, devices: AudioDevices) -> None:
+        self._devices = devices
+
     def _on_button_unchanged(self) -> None:
         self._button_unchanged = True
 
@@ -395,6 +495,10 @@ class Window(QWidget):
         self._tabs.setTabText(0, ui["settings"])
         self._tabs.setTabText(1, ui["commands"])
         self._button_title.setText(ui["button"])
+        self._microphone_title.setText(ui["microphone"])
+        self._speaker_title.setText(ui["speaker"])
+        self._audio_hint.setText(ui["audio_hint"])
+        self.audio_update.setText(ui["audio_update"])
         self._language_title.setText(ui["language"])
         self._language_hint.setText(ui["language_hint"])
         self._overlay_title.setText(ui["overlay"])
@@ -480,6 +584,14 @@ class Window(QWidget):
         for language, button in self.languages.items():
             button.setChecked(language == self._config.language)
             button.setEnabled(self._task is None)
+        idle = self._task is None
+        if idle:  # Keep showing the choice while it is being carried out.
+            self.microphones.show_devices(
+                self._devices.microphones, self._config.microphone, ui
+            )
+            self.speakers.show_devices(self._devices.speakers, self._config.speaker, ui)
+        for widget in (self.microphones, self.speakers, self.audio_update):
+            widget.setEnabled(idle)
         moving = self.overlay.movable
         self.overlay_text.setText(ui["overlay_moving" if moving else "overlay_hint"])
         self.overlay_move.setText(ui["overlay_done" if moving else "overlay_move"])
@@ -502,6 +614,8 @@ def _describe(binding: Binding | None, ui: dict[str, str]) -> str:
 
 
 def _error_text(error: Exception) -> str:
+    if isinstance(error, AudioDeviceError):
+        return "error_audio"
     if isinstance(error, SpeechError):
         return "error_models"
     if isinstance(error, InputUnavailableError):
@@ -549,6 +663,13 @@ def _setting(title: QLabel, text: QLabel | None, buttons: list[QPushButton]) -> 
     for button in buttons:
         layout.addWidget(button)
     return card
+
+
+def _scroll_area() -> QScrollArea:
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    return area
 
 
 def _card() -> QFrame:

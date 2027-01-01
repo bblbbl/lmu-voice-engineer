@@ -14,6 +14,7 @@ from .input import open_devices as open_system_devices
 from .input.bindings import Binding
 from .input.devices import InputDevices
 from .input.push_to_talk import PushToTalk, detect_binding
+from .speech.devices import AudioDevices, audio_devices, refresh
 from .speech.models import Progress, print_progress
 from .status import Status
 
@@ -97,6 +98,33 @@ class Assistant:
             finally:
                 self._watch_button()
 
+    def audio_devices(self) -> AudioDevices:
+        """Those found at the start or by the latest `set_audio`."""
+        return audio_devices()
+
+    def set_audio(self, microphone: str | None, speaker: str | None) -> None:
+        """Switch to these devices and remember them, None for the default ones.
+
+        Also finds devices that have been connected since the start, so it is
+        useful without a change too.
+        """
+        with self._lock:
+            self._release_button()
+            try:
+                if self._app is None:
+                    refresh()
+                else:
+                    self._app.set_audio(microphone, speaker)
+                if (microphone, speaker) != (
+                    self._config.microphone,
+                    self._config.speaker,
+                ):
+                    self._config.microphone = microphone
+                    self._config.speaker = speaker
+                    self._save(self._config)
+            finally:
+                self._watch_button()
+
     def choose_button(
         self, timeout: float, cancelled: Callable[[], bool] = lambda: False
     ) -> Binding | None:
@@ -123,7 +151,11 @@ class Assistant:
 
     def _load(self, language: str) -> App:
         return self._create_app(
-            language, self._engineer, self._on_status, self._on_progress
+            self._config,
+            language,
+            self._engineer,
+            self._on_status,
+            self._on_progress,
         )
 
     def _watch_button(self) -> None:
